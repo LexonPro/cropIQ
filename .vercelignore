@@ -1,0 +1,21 @@
+# Block backend, ML weights, database, scripts, and dotfiles from static Vercel hosting
+backend/
+plant-disease-detection/
+scratch/
+.git/
+.gitignore
+.gitattributes
+.env
+.env.*
+*.py
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pkl
+*.pth
+*.csv
+*.log
+LICENSE
+README.md
