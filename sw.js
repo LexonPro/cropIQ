@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cropiq-v3';
+const CACHE_NAME = 'cropiq-v4';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -7,10 +7,8 @@ const ASSETS_TO_CACHE = [
   '/script.js',
   '/auth.css',
   '/auth-gate.js',
-  '/manifest.json',
-  'https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap',
-  'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
-  'https://cdn.jsdelivr.net/npm/@svg-maps/india@1.0.1/india.svg'
+  '/auth.js',
+  '/manifest.json'
 ];
 
 // Install Service Worker
@@ -43,8 +41,18 @@ self.addEventListener('activate', event => {
 
 // Fetch events: Cache-First Strategy
 self.addEventListener('fetch', event => {
-  // Bypass API calls
-  if (event.request.url.includes('/predict') || event.request.url.includes('/auth') || event.request.url.includes('/market')) {
+  // Bypass API & privileged routes
+  const url = event.request.url;
+  if (
+    event.request.method !== 'GET' ||
+    url.includes('/predict') ||
+    url.includes('/auth') ||
+    url.includes('/admin') ||
+    url.includes('/api/') ||
+    url.includes('/market') ||
+    url.includes('/fertilizer') ||
+    url.includes('/water')
+  ) {
     return; // let it fetch from network
   }
 

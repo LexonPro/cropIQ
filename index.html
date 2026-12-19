@@ -8,9 +8,8 @@
   <meta name="theme-color" content="#16a34a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="style.css?v=4.0.5" />
+  <link rel="stylesheet" href="style.css?v=5.0.0" />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Inter:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
@@ -30,7 +29,7 @@
         <span class="logo-text">CropIQ</span>
       </a>
       <div class="nav-links">
-        <select id="langSelect" onchange="changeLanguage(this.value)" class="lang-select" style="margin-right: 8px; height: 32px; border-radius: 6px; border: 1.5px solid var(--gray-200); font-family: var(--font-body); font-size: 0.8rem; font-weight: 600; color: var(--gray-700); background: #fff; cursor: pointer; padding: 0 8px; outline: none; transition: border-color 0.2s;">
+        <select id="langSelect" class="lang-select" style="margin-right: 8px; height: 32px; border-radius: 6px; border: 1.5px solid var(--gray-200); font-family: var(--font-body); font-size: 0.8rem; font-weight: 600; color: var(--gray-700); background: #fff; cursor: pointer; padding: 0 8px; outline: none; transition: border-color 0.2s;">
           <option value="en">English</option>
           <option value="hi">हिन्दी</option>
           <option value="pb">ਪੰਜਾਬੀ</option>
@@ -38,9 +37,9 @@
         <a href="#predict">Predict</a>
         <a href="#results">Results</a>
         <a href="#footer">About</a>
-        <a href="https://github.com" target="_blank" class="nav-cta">GitHub ↗</a>
+        <a href="https://github.com/LexonPro/cropIQ" target="_blank" rel="noopener noreferrer" class="nav-cta">GitHub ↗</a>
       </div>
-      <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+      <button class="hamburger" id="hamburger" type="button" aria-label="Toggle menu">
         <span></span><span></span><span></span>
       </button>
     </div>
@@ -48,7 +47,7 @@
     <div class="mobile-menu" id="mobileMenu">
       <div style="padding: 10px 0; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; justify-content: space-between;">
         <span style="font-size:0.9rem; font-weight:600; color:var(--gray-600);">Language / भाषा</span>
-        <select id="mobileLangSelect" onchange="changeLanguage(this.value)" class="lang-select" style="height:32px; font-size:0.8rem; border-radius:6px; border:1px solid var(--gray-200); padding:0 8px; background:#fff;">
+        <select id="mobileLangSelect" class="lang-select" style="height:32px; font-size:0.8rem; border-radius:6px; border:1px solid var(--gray-200); padding:0 8px; background:#fff;">
           <option value="en">English</option>
           <option value="hi">हिन्दी</option>
           <option value="pb">ਪੰਜਾਬੀ</option>
@@ -57,7 +56,7 @@
       <a href="#predict">Predict</a>
       <a href="#results">Results</a>
       <a href="#footer">About</a>
-      <a href="https://github.com" target="_blank">GitHub ↗</a>
+      <a href="https://github.com/LexonPro/cropIQ" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </div>
   </nav>
 
@@ -144,9 +143,9 @@
 
     <!-- Tab Bar Controller -->
     <div class="tabs-nav-container" style="display: flex; justify-content: center; gap: 16px; margin-bottom: 40px; flex-wrap: wrap;">
-      <button class="tab-btn active" onclick="switchTab('soil-tab')" id="soil-tab-btn">🌱 Soil Advisor</button>
-      <button class="tab-btn" onclick="switchTab('disease-tab')" id="disease-tab-btn">🔍 Leaf Diagnosis</button>
-      <button class="tab-btn" onclick="switchTab('mandi-tab')" id="mandi-tab-btn">📈 Mandi Prices</button>
+      <button class="tab-btn active" type="button" id="soil-tab-btn">🌱 Soil Advisor</button>
+      <button class="tab-btn" type="button" id="disease-tab-btn">🔍 Leaf Diagnosis</button>
+      <button class="tab-btn" type="button" id="mandi-tab-btn">📈 Mandi Prices</button>
     </div>
 
     <!-- Soil Advisor Tab Content Wrapper -->
@@ -191,7 +190,7 @@
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button class="btn-reset" id="weatherBtn" onclick="handleWeatherDetect()" style="height:36px; padding:0 12px; font-size:0.82rem; border-radius:8px; display:inline-flex; align-items:center; gap:6px; margin:0; border:1.5px solid var(--gray-200); color:var(--gray-700); background:#fff; font-weight:600; cursor:pointer; transition:0.2s;">
+            <button class="btn-reset" id="weatherBtn" type="button" style="height:36px; padding:0 12px; font-size:0.82rem; border-radius:8px; display:inline-flex; align-items:center; gap:6px; margin:0; border:1.5px solid var(--gray-200); color:var(--gray-700); background:#fff; font-weight:600; cursor:pointer; transition:0.2s;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px; height:14px; stroke-linecap:round; stroke-linejoin:round;"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
               GPS Weather
             </button>
@@ -202,7 +201,7 @@
               <option value="nitrogen_deficient">Nitrogen Deficient Clay</option>
               <option value="alkaline_potash">Alkaline Volcanic Soil</option>
             </select>
-            <button class="btn-predict" id="probeBtn" onclick="handleProbeSimulate()" style="height:36px; padding:0 16px; font-size:0.82rem; border-radius:8px; display:inline-flex; align-items:center; gap:6px; box-shadow:none; margin:0; font-weight:600; cursor:pointer;">
+            <button class="btn-predict" id="probeBtn" type="button" style="height:36px; padding:0 16px; font-size:0.82rem; border-radius:8px; display:inline-flex; align-items:center; gap:6px; box-shadow:none; margin:0; font-weight:600; cursor:pointer;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px; height:14px; stroke-linecap:round; stroke-linejoin:round;"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/></svg>
               Scan Probe
             </button>
@@ -318,7 +317,7 @@
 
         <!-- Buttons -->
         <div class="form-actions">
-          <button class="btn-predict" id="predictBtn" onclick="handlePredict()">
+          <button class="btn-predict" id="predictBtn" type="button">
             <span class="btn-text">
               <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
               Analyze Crop
@@ -328,7 +327,7 @@
               Analyzing...
             </span>
           </button>
-          <button class="btn-reset" id="resetBtn" onclick="handleReset()">
+          <button class="btn-reset" id="resetBtn" type="button">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
             Reset
           </button>
@@ -399,27 +398,27 @@
         <div id="cameraContainer" style="display:none; flex-direction:column; align-items:center; gap:16px; margin-bottom:24px; border:2px solid var(--indigo-900); border-radius:var(--radius-md); padding:20px; background:var(--parchment-100);">
           <video id="cameraVideo" autoplay playsinline style="width:100%; max-width:440px; height:auto; border-radius:var(--radius-sm); border:2px solid var(--indigo-900); background:#000;"></video>
           <div style="display:flex; gap:12px;">
-            <button class="btn-predict" id="captureBtn" onclick="captureCameraPhoto()">Capture Frame</button>
-            <button class="btn-reset" onclick="stopCameraStream()">Close Camera</button>
+            <button class="btn-predict" id="captureBtn" type="button">Capture Frame</button>
+            <button class="btn-reset" id="closeCameraBtn" type="button">Close Camera</button>
           </div>
         </div>
 
         <div class="form-card" style="position:relative; margin-bottom: 40px; padding: 40px;">
           <!-- Drag and drop zone -->
-          <div class="upload-zone" id="uploadZone" onclick="triggerFileInput()">
+          <div class="upload-zone" id="uploadZone">
             <div class="upload-icon-wrap" style="display: flex; justify-content: center; margin-bottom: 16px; color: var(--indigo-700);">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:48px; height:48px; stroke-linecap:round; stroke-linejoin:round;">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
               </svg>
             </div>
             <h4 id="lblUploadClick" style="font-family: var(--font-display); font-weight: 700; color: var(--gray-800); font-size: 1.05rem; margin-bottom: 6px;">Click or Drag & Drop Leaf Image Here</h4>
-            <p id="lblUploadFormats" style="font-size: 0.78rem; color: var(--gray-400);">Supports JPG, PNG (Max 5MB)</p>
-            <input type="file" id="diseaseFile" accept="image/*" style="display:none;" onchange="handleFileSelect(event)" />
+            <p id="lblUploadFormats" style="font-size: 0.78rem; color: var(--gray-400);">Supports JPG, PNG, WEBP (Max 5MB)</p>
+            <input type="file" id="diseaseFile" accept="image/jpeg,image/png,image/webp" style="display:none;" />
           </div>
 
           <!-- Start Web Camera option -->
           <div style="display:flex; justify-content:center; margin-top:20px;">
-            <button class="btn-predict" id="webcamBtn" onclick="startCameraStream()" style="height:36px; padding:0 16px; font-size:0.8rem; box-shadow:none; display:inline-flex; align-items:center; gap:8px;">
+            <button class="btn-predict" id="webcamBtn" type="button" style="height:36px; padding:0 16px; font-size:0.8rem; box-shadow:none; display:inline-flex; align-items:center; gap:8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px; height:14px; stroke-linecap:round; stroke-linejoin:round;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               <span id="webcamBtnText">Start Web Camera</span>
             </button>
@@ -429,14 +428,14 @@
           <div class="preview-area" id="previewArea" style="display:none; margin-top: 24px; text-align: center;">
             <img id="leafPreview" style="max-height: 240px; max-width: 100%; border-radius: var(--radius-md); border: 2px solid var(--gray-200); box-shadow: var(--shadow-sm);" />
             <div style="margin-top: 24px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
-              <button class="btn-predict" id="diagnoseBtn" onclick="submitDiseaseDiagnosis()" style="margin: 0; padding: 0 28px; height: 48px; border-radius: var(--radius-md); min-width: 160px;">
+              <button class="btn-predict" id="diagnoseBtn" type="button" style="margin: 0; padding: 0 28px; height: 48px; border-radius: var(--radius-md); min-width: 160px;">
                 <span class="btn-text">Diagnose Leaf 🔍</span>
                 <span class="btn-spinner" id="diagnoseSpinner" style="display:none;">
                   <svg class="spinner-svg" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-dasharray="30 70" stroke-linecap="round"/></svg>
                   Scanning...
                 </span>
               </button>
-              <button class="btn-reset" onclick="clearDiseaseTab()" style="height: 48px; border-radius: var(--radius-md);">Cancel</button>
+              <button class="btn-reset" id="cancelDiseaseBtn" type="button" style="height: 48px; border-radius: var(--radius-md);">Cancel</button>
             </div>
           </div>
         </div>
@@ -449,7 +448,7 @@
               <p style="font-size:0.75rem; color:var(--gray-400); font-weight:600; margin-top:2px;">Diagnostic Confidence: <span id="diseaseConfidence">98%</span></p>
             </div>
             <!-- Speak Button -->
-            <button class="btn-reset speak-btn" onclick="speakText('diseaseResultCard')" style="height:38px; width:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; margin:0; border:1px solid var(--gray-200); cursor:pointer;">
+            <button class="btn-reset speak-btn" id="speakDiseaseBtn" type="button" style="height:38px; width:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; margin:0; border:1px solid var(--gray-200); cursor:pointer;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px; height:18px; stroke-linecap:round; stroke-linejoin:round;"><path d="M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
             </button>
           </div>
@@ -487,7 +486,7 @@
         <div class="form-card" style="margin-bottom: 40px; padding: 36px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px; border-bottom:1px solid var(--gray-200); padding-bottom:14px;">
             <span style="font-size:0.8rem; font-weight:700; color:var(--gray-500); text-transform:uppercase; letter-spacing:0.04em;">Live Commodity Feeds</span>
-            <button class="btn-reset" onclick="fetchMandiPrices()" style="height:32px; padding:0 12px; font-size:0.75rem; border-radius:6px; margin:0; display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--gray-200); cursor:pointer; font-weight:600; color:var(--gray-700); transition:0.2s;">
+            <button class="btn-reset" id="refreshMandiBtn" type="button" style="height:32px; padding:0 12px; font-size:0.75rem; border-radius:6px; margin:0; display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--gray-200); cursor:pointer; font-weight:600; color:var(--gray-700); transition:0.2s;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px; height:12px; stroke-linecap:round; stroke-linejoin:round;"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
               Refresh Feeds
             </button>
@@ -519,7 +518,7 @@
       </div>
       <p class="footer-copy">
   Crafted with code & curiosity by <strong>LexonPro</strong> —
-  <a href="https://github.com/LexonPro" target="_blank" class="footer-link">
+  <a href="https://github.com/LexonPro" target="_blank" rel="noopener noreferrer" class="footer-link">
     Explore my projects ↗
   </a>
 </p>
@@ -535,9 +534,9 @@
   </footer>
 
   <!-- ====== SIGN IN REQUIRED MODAL ====== -->
-  <div class="modal-overlay" id="loginRequiredModal" onclick="closeLoginModalOnOverlay(event)">
+  <div class="modal-overlay" id="loginRequiredModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
-      <button class="modal-close" onclick="closeLoginRequiredModal()" aria-label="Close modal">
+      <button class="modal-close" id="closeLoginModalBtn" type="button" aria-label="Close modal">
         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
       </button>
       <div class="modal-icon">
@@ -555,9 +554,9 @@
 
 
 
-  <link rel="stylesheet" href="auth.css?v=4.0.5" />
-  <script src="auth-gate.js?v=4.0.5"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <script src="script.js?v=4.0.5"></script>
+  <link rel="stylesheet" href="auth.css?v=5.0.0" />
+  <script src="auth-gate.js?v=5.0.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
+  <script src="script.js?v=5.0.0"></script>
 </body>
 </html>

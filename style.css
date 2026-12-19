@@ -737,6 +737,31 @@ img, svg { display: block; }
   background: var(--marigold-600);
 }
 
+.btn-predict:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-predict .btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-predict .btn-spinner {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-predict.loading .btn-text {
+  display: none;
+}
+
+.btn-predict.loading .btn-spinner {
+  display: inline-flex;
+}
+
 .btn-reset {
   background: var(--white);
   color: var(--indigo-900);

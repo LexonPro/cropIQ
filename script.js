@@ -20,17 +20,19 @@ const API_URL = (typeof window !== 'undefined' && window.CROPIQ_API_URL)
 // =======================
 // 🔑 AUTH HEADER HELPER
 // =======================
-function getAuthHeaders() {
-  const token = localStorage.getItem('cropiq_token') || '';
-  return {
-    'Content-Type':  'application/json',
-    'Authorization': `Bearer ${token}`
-  };
+function getAuthHeaders(includeJson = true) {
+  const token = (typeof getToken === 'function') ? getToken() : '';
+  const headers = {};
+  if (includeJson) headers['Content-Type'] = 'application/json';
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return headers;
 }
 
 function handleAuthError(status) {
   if (status === 401) {
-    console.warn("Auth error detected, but login redirects are bypassed.");
+    if (typeof clearSession === 'function') clearSession();
+    if (typeof showSignInBtnInNavbar === 'function') showSignInBtnInNavbar();
+    showLoginModal();
   }
 }
 
@@ -77,16 +79,21 @@ async function fetchWithRetry(url, options, retries = 6, delay = 6000) {
 
       clearTimeout(timeout);
 
-      // Handle auth error — don't retry, redirect immediately
+      // Handle auth error — don't retry
       if (response.status === 401) {
         handleAuthError(401);
-        throw new Error('Session expired. Redirecting to login...');
+        throw new Error('Session expired. Please sign in again.');
+      }
+
+      if (response.status === 429) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || 'Too many requests. Please wait a moment and try again.');
       }
 
       return response;
 
     } catch (err) {
-      if (err.message.includes('Session expired')) throw err;
+      if (err.message.includes('Session expired') || err.message.includes('Too many requests')) throw err;
 
       console.log(`Retry ${i + 1}...`);
       if (i < retries - 1) {
@@ -118,8 +125,20 @@ async function handlePredict() {
   const ph   = parseFloat(document.getElementById('ph').value);
   const rain = parseFloat(document.getElementById('rainfall').value);
 
-  if ([n, p, k, temp, hum, ph, rain].some(v => isNaN(v))) {
-    showError('Please fill all fields correctly.');
+  if ([n, p, k, temp, hum, ph, rain].some(v => !Number.isFinite(v))) {
+    showError('Please fill all fields with valid numbers.');
+    return;
+  }
+  if (
+    n < 0 || n > 300 ||
+    p < 0 || p > 300 ||
+    k < 0 || k > 300 ||
+    temp < -10 || temp > 60 ||
+    hum < 0 || hum > 100 ||
+    ph < 0 || ph > 14 ||
+    rain < 0 || rain > 4000
+  ) {
+    showError('One or more values are out of the valid agronomic range.');
     return;
   }
 
@@ -160,7 +179,7 @@ async function handlePredict() {
     console.error(err);
 
     if (err.message.includes('Session expired')) {
-      showError('Session expired. Redirecting to login...');
+      showError('Session expired. Please sign in again.');
     } else if (err.name === 'AbortError') {
       showError('Server taking too long... please retry.');
     } else if (err.message.includes('Failed to fetch')) {
@@ -223,31 +242,77 @@ function renderResults(predictions, advisory) {
 // =======================
 // 📦 CARDS
 // =======================
+function createSpeakerSvg(size = 12) {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.style.cssText = `width:${size}px; height:${size}px; stroke-linecap:round; stroke-linejoin:round;`;
+  const path = document.createElementNS(svgNS, 'path');
+  path.setAttribute('d', 'M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07');
+  svg.appendChild(path);
+  return svg;
+}
+
 function renderCards(predictions) {
   const grid = document.getElementById('predictionGrid');
-  grid.innerHTML = '';
+  grid.replaceChildren();
 
   const rankClass = ['rank-1', 'rank-2', 'rank-3'];
 
   predictions.forEach((item, index) => {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(item.confidence) * 100) || 0));
     const card = document.createElement('div');
     card.className = `pred-card ${rankClass[index] || ''}`;
     card.id = `predCard_${index}`;
 
-    card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
-        <span class="pred-rank-badge">#${index + 1}</span>
-        <button class="btn-reset speak-btn" onclick="speakText('predCard_${index}')" style="height:28px; width:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; margin:0; border:1px solid var(--gray-200); cursor:pointer;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px; height:12px; stroke-linecap:round; stroke-linejoin:round;"><path d="M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        </button>
-      </div>
-      <h3 class="pred-crop-name" style="margin-bottom: 4px;">${item.crop}</h3>
-      <p class="pred-label" style="margin-bottom: 14px;">Suitability Match</p>
-      <div class="pred-confidence-val" style="margin-bottom: 8px;">${Math.round(item.confidence * 100)}%</div>
-      <div class="pred-bar-track">
-        <div class="pred-bar-fill" style="width: ${Math.round(item.confidence * 100)}%"></div>
-      </div>
-    `;
+    const topRow = document.createElement('div');
+    topRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;';
+
+    const badge = document.createElement('span');
+    badge.className = 'pred-rank-badge';
+    badge.textContent = `#${index + 1}`;
+
+    const speakBtn = document.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.className = 'btn-reset speak-btn';
+    speakBtn.style.cssText = 'height:28px; width:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; margin:0; border:1px solid var(--gray-200); cursor:pointer;';
+    speakBtn.appendChild(createSpeakerSvg(12));
+    speakBtn.addEventListener('click', () => speakText(`predCard_${index}`));
+
+    topRow.appendChild(badge);
+    topRow.appendChild(speakBtn);
+
+    const cropName = document.createElement('h3');
+    cropName.className = 'pred-crop-name';
+    cropName.style.marginBottom = '4px';
+    cropName.textContent = String(item.crop ?? '');
+
+    const label = document.createElement('p');
+    label.className = 'pred-label';
+    label.style.marginBottom = '14px';
+    label.textContent = 'Suitability Match';
+
+    const confVal = document.createElement('div');
+    confVal.className = 'pred-confidence-val';
+    confVal.style.marginBottom = '8px';
+    confVal.textContent = `${pct}%`;
+
+    const barTrack = document.createElement('div');
+    barTrack.className = 'pred-bar-track';
+
+    const barFill = document.createElement('div');
+    barFill.className = 'pred-bar-fill';
+    barFill.style.width = `${pct}%`;
+    barTrack.appendChild(barFill);
+
+    card.appendChild(topRow);
+    card.appendChild(cropName);
+    card.appendChild(label);
+    card.appendChild(confVal);
+    card.appendChild(barTrack);
 
     grid.appendChild(card);
   });
@@ -279,13 +344,9 @@ function renderChart(predictions) {
 // =======================
 function setLoading(isLoading) {
   const btn = document.getElementById('predictBtn');
-  if (isLoading) {
-    btn.innerText = 'Waking server... ⏳';
-    btn.disabled  = true;
-  } else {
-    btn.innerText = 'Predict';
-    btn.disabled  = false;
-  }
+  if (!btn) return;
+  btn.disabled = isLoading;
+  btn.classList.toggle('loading', isLoading);
 }
 
 // =======================
@@ -337,54 +398,64 @@ async function handleWeatherDetect() {
   if (btn.disabled) return;
 
   btn.disabled = true;
-  btn.innerHTML = `Detecting... ⏳`;
+  btn.textContent = 'Detecting... ⏳';
 
   if (!navigator.geolocation) {
     showError("Geolocation is not supported by your browser.");
-    btn.innerHTML = `GPS Weather`;
+    btn.textContent = 'GPS Weather';
     btn.disabled = false;
     return;
   }
 
   navigator.geolocation.getCurrentPosition(
     async (position) => {
-      const lat = position.coords.latitude;
-      const lon = position.coords.longitude;
+      const lat = Number(position.coords.latitude);
+      const lon = Number(position.coords.longitude);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        showError("Invalid coordinates received.");
+        btn.textContent = 'GPS Weather';
+        btn.disabled = false;
+        return;
+      }
 
       try {
         const response = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m`
+          `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,relative_humidity_2m`
         );
         if (!response.ok) throw new Error("Weather service error");
-        
+
         const data = await response.json();
-        const temp = data.current.temperature_2m;
-        const hum = data.current.relative_humidity_2m;
-        
-        // Estimate rainfall based on humidity
-        const rain = Math.round(hum > 80 ? (hum * 3.5) : (hum * 1.8));
+        const temp = Number(data?.current?.temperature_2m);
+        const hum = Number(data?.current?.relative_humidity_2m);
+        if (!Number.isFinite(temp) || !Number.isFinite(hum)) {
+          throw new Error("Unexpected weather payload");
+        }
+
+        // Estimate rainfall based on humidity, clamped to valid backend range
+        const rain = Math.max(0, Math.min(4000, Math.round(hum > 80 ? (hum * 3.5) : (hum * 1.8))));
 
         animateInputWrite('temperature', temp);
         animateInputWrite('humidity', hum);
         animateInputWrite('rainfall', rain);
 
-        showError(""); // clear errors
+        showError("");
       } catch (err) {
         console.warn("Weather API failed, using fallback:", err);
         animateInputWrite('temperature', 26.8);
         animateInputWrite('humidity', 74);
         animateInputWrite('rainfall', 140);
       } finally {
-        btn.innerHTML = `GPS Weather`;
+        btn.textContent = 'GPS Weather';
         btn.disabled = false;
       }
     },
-    (error) => {
+    () => {
       console.warn("Location permission denied, using realistic fallback.");
       animateInputWrite('temperature', 27.2);
       animateInputWrite('humidity', 70);
       animateInputWrite('rainfall', 110);
-      btn.innerHTML = `GPS Weather`;
+      btn.textContent = 'GPS Weather';
       btn.disabled = false;
     },
     { timeout: 8000 }
@@ -399,7 +470,7 @@ function handleProbeSimulate() {
   if (btn.disabled) return;
 
   btn.disabled = true;
-  btn.innerHTML = `Scanning...`;
+  btn.textContent = 'Scanning...';
 
   const overlay = document.getElementById('scannerOverlay');
   if (overlay) overlay.style.display = 'block';
@@ -419,7 +490,7 @@ function handleProbeSimulate() {
   setTimeout(() => {
     if (overlay) overlay.style.display = 'none';
     btn.disabled = false;
-    btn.innerHTML = `Scan Probe`;
+    btn.textContent = 'Scan Probe';
 
     // Typewrite the sensors NPK + pH
     animateInputWrite('nitrogen', targetValues.n);
@@ -468,17 +539,16 @@ function renderAdvisory(advisory) {
   }
 
   wrap.style.display = 'block';
-  grid.innerHTML = '';
+  grid.replaceChildren();
 
   advisory.advice.forEach((item, index) => {
     const card = document.createElement('div');
     card.id = `advCard_${index}`;
-    
-    // Status colors
+
     let badgeBg = 'var(--gray-100)';
     let badgeColor = 'var(--gray-700)';
-    let statusText = String(item.status).toUpperCase();
-    
+    let statusText = String(item.status || '').toUpperCase();
+
     if (item.status === 'optimal') {
       badgeBg = '#dcfce7';
       badgeColor = '#15803d';
@@ -503,51 +573,84 @@ function renderAdvisory(advisory) {
       gap: 12px;
       transition: transform var(--transition), box-shadow var(--transition);
     `;
-    
-    card.onmouseenter = () => {
+
+    card.addEventListener('mouseenter', () => {
       card.style.transform = 'translateY(-4px)';
       card.style.boxShadow = 'var(--shadow-md)';
-    };
-    card.onmouseleave = () => {
+    });
+    card.addEventListener('mouseleave', () => {
       card.style.transform = 'translateY(0)';
       card.style.boxShadow = 'var(--shadow-sm)';
-    };
+    });
 
+    const nutrientStr = String(item.nutrient || '');
     let actualText = 'Measured';
     let targetText = 'Ideal Target';
-    if (item.nutrient.includes('pH')) {
+    if (nutrientStr.includes('pH')) {
       actualText = 'Actual pH';
-      targetText = `Target: ${advisory.targets.ph}`;
-    } else if (item.nutrient.includes('Nitrogen')) {
-      targetText = `Target: ${advisory.targets.N} mg/kg`;
-    } else if (item.nutrient.includes('Phosphorus')) {
-      targetText = `Target: ${advisory.targets.P} mg/kg`;
-    } else if (item.nutrient.includes('Potassium')) {
-      targetText = `Target: ${advisory.targets.K} mg/kg`;
+      targetText = `Target: ${advisory.targets?.ph ?? ''}`;
+    } else if (nutrientStr.includes('Nitrogen')) {
+      targetText = `Target: ${advisory.targets?.N ?? ''} mg/kg`;
+    } else if (nutrientStr.includes('Phosphorus')) {
+      targetText = `Target: ${advisory.targets?.P ?? ''} mg/kg`;
+    } else if (nutrientStr.includes('Potassium')) {
+      targetText = `Target: ${advisory.targets?.K ?? ''} mg/kg`;
     }
 
-    card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h4 style="font-family:var(--font-display); font-weight:700; font-size:1.05rem; color:var(--gray-900); margin:0;">${item.nutrient}</h4>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:0.68rem; font-weight:800; padding:3px 9px; border-radius:100px; background:${badgeBg}; color:${badgeColor}; letter-spacing:0.04em;">${statusText}</span>
-          <button class="btn-reset speak-btn" onclick="speakText('advCard_${index}')" style="height:26px; width:26px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; margin:0; border:1px solid var(--gray-200); cursor:pointer;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px; height:12px; stroke-linecap:round; stroke-linejoin:round;"><path d="M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          </button>
-        </div>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-        <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--gray-500); font-weight:600;">
-          <span>${actualText}</span>
-          <span>${targetText}</span>
-        </div>
-        <div style="height:6px; background:var(--gray-100); border-radius:100px; overflow:hidden; position:relative;">
-          <div style="width: ${item.status === 'optimal' ? '100%' : '65%'}; height: 100%; background:${item.status === 'optimal' ? 'var(--leaf-500)' : 'var(--marigold-500)'}; opacity: 0.8; border-radius:100px;"></div>
-        </div>
-      </div>
-      <p style="font-size:0.83rem; color:var(--gray-600); line-height:1.5; margin:0; font-weight:500;">${item.message}</p>
-    `;
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
 
+    const title = document.createElement('h4');
+    title.style.cssText = 'font-family:var(--font-display); font-weight:700; font-size:1.05rem; color:var(--gray-900); margin:0;';
+    title.textContent = nutrientStr;
+
+    const rightGroup = document.createElement('div');
+    rightGroup.style.cssText = 'display:flex; align-items:center; gap:8px;';
+
+    const statusBadge = document.createElement('span');
+    statusBadge.style.cssText = `font-size:0.68rem; font-weight:800; padding:3px 9px; border-radius:100px; background:${badgeBg}; color:${badgeColor}; letter-spacing:0.04em;`;
+    statusBadge.textContent = statusText;
+
+    const speakBtn = document.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.className = 'btn-reset speak-btn';
+    speakBtn.style.cssText = 'height:26px; width:26px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; margin:0; border:1px solid var(--gray-200); cursor:pointer;';
+    speakBtn.appendChild(createSpeakerSvg(12));
+    speakBtn.addEventListener('click', () => speakText(`advCard_${index}`));
+
+    rightGroup.appendChild(statusBadge);
+    rightGroup.appendChild(speakBtn);
+    header.appendChild(title);
+    header.appendChild(rightGroup);
+
+    const progressWrap = document.createElement('div');
+    progressWrap.style.cssText = 'display:flex; flex-direction:column; gap:4px; margin-top:4px;';
+
+    const metaRow = document.createElement('div');
+    metaRow.style.cssText = 'display:flex; justify-content:space-between; font-size:0.75rem; color:var(--gray-500); font-weight:600;';
+    const actualSpan = document.createElement('span');
+    actualSpan.textContent = actualText;
+    const targetSpan = document.createElement('span');
+    targetSpan.textContent = targetText;
+    metaRow.appendChild(actualSpan);
+    metaRow.appendChild(targetSpan);
+
+    const barTrack = document.createElement('div');
+    barTrack.style.cssText = 'height:6px; background:var(--gray-100); border-radius:100px; overflow:hidden; position:relative;';
+    const barFill = document.createElement('div');
+    barFill.style.cssText = `width:${item.status === 'optimal' ? '100%' : '65%'}; height:100%; background:${item.status === 'optimal' ? 'var(--leaf-500)' : 'var(--marigold-500)'}; opacity:0.8; border-radius:100px;`;
+    barTrack.appendChild(barFill);
+
+    progressWrap.appendChild(metaRow);
+    progressWrap.appendChild(barTrack);
+
+    const msgP = document.createElement('p');
+    msgP.style.cssText = 'font-size:0.83rem; color:var(--gray-600); line-height:1.5; margin:0; font-weight:500;';
+    msgP.textContent = String(item.message || '');
+
+    card.appendChild(header);
+    card.appendChild(progressWrap);
+    card.appendChild(msgP);
     grid.appendChild(card);
   });
 }
@@ -556,6 +659,10 @@ function renderAdvisory(advisory) {
 // 📑 TAB SWITCHER LOGIC
 // =======================
 function switchTab(tabId) {
+  if (tabId !== 'disease-tab') {
+    stopCameraStream();
+  }
+
   // Hide all tab contents
   document.querySelectorAll('.tab-content').forEach(el => {
     el.style.display = 'none';
@@ -667,7 +774,7 @@ const LOCATION_TRANSLATIONS = {
     "amritsar": "ਅੰਮ੍ਰਿਤਸਰ", "punjab": "ਪੰਜਾਬ", "karnal": "ਕਰਨਾਲ", "haryana": "ਹਰਿਆਣਾ",
     "kanpur": "ਕਾਨਪੁਰ", "uttar pradesh": "ਉੱਤਰ ਪ੍ਰਦੇਸ਼", "jaipur": "ਜੈਪੁਰ", "rajasthan": "ਰਾਜਸਥਾਨ",
     "indore": "ਇੰਦੌਰ", "madhya pradesh": "ਮੱਧ ਪ੍ਰਦੇਸ਼", "kolkata": "ਕੋਲਕਾਤਾ", "west bengal": "ਪੱਛਮੀ ਬੰਗਾਲ",
-    "bangalore": "ਬੈਂਗਲੁਰੂ", "karnataka": "ਕਰਨਾਲ", "pune": "ਪੁਣੇ", "lucknow": "ਲਖਨਊ"
+    "bangalore": "ਬੈਂਗਲੁਰੂ", "karnataka": "ਕਰਨਾਟਕ", "pune": "ਪੁਣੇ", "lucknow": "ਲਖਨਊ"
   }
 };
 
@@ -694,7 +801,7 @@ const TRANSLATIONS = {
     lbl_title_disease: "AI Leaf Disease Diagnosis",
     lbl_sub_disease: "Upload a clear photo of the infected crop leaf or snap a picture using your camera for instant diagnosis and treatments.",
     lbl_upload_click: "Click or Drag & Drop Leaf Image Here",
-    lbl_upload_formats: "Supports JPG, PNG (Max 5MB)",
+    lbl_upload_formats: "Supports JPG, PNG, WEBP (Max 5MB)",
     lbl_step_mandi: "Step 01 — Market Feeds",
     lbl_title_mandi: "Mandi Market Prices (Live Trends)",
     lbl_sub_mandi: "View wholesale commodity rates in regional markets (Mandis) of India to negotiate the best price for your produce.",
@@ -736,7 +843,7 @@ const TRANSLATIONS = {
     lbl_title_disease: "एआई पत्ती रोग निदान",
     lbl_sub_disease: "तुरंत निदान और उपचार के लिए संक्रमित फसल की पत्ती का स्पष्ट फोटो अपलोड करें या अपने कैमरे से तस्वीर लें।",
     lbl_upload_click: "यहाँ क्लिक करें या पत्ती की तस्वीर खींचकर लाएँ",
-    lbl_upload_formats: "JPG, PNG फाइलों का समर्थन (अधिकतम 5MB)",
+    lbl_upload_formats: "JPG, PNG, WEBP फाइलों का समर्थन (अधिकतम 5MB)",
     lbl_step_mandi: "चरण 01 — बाजार भाव",
     lbl_title_mandi: "मंडी बाजार भाव (ताजा जानकारी)",
     lbl_sub_mandi: "अपनी उपज का सर्वोत्तम मूल्य प्राप्त करने के लिए भारत के क्षेत्रीय बाजारों (मंडियों) में थोक दरों को देखें।",
@@ -778,7 +885,7 @@ const TRANSLATIONS = {
     lbl_title_disease: "ਏਆਈ ਪੱਤੇ ਦੇ ਰੋਗਾਂ ਦੀ ਜਾਂਚ",
     lbl_sub_disease: "ਤੁਰੰਤ ਜਾਂਚ ਅਤੇ ਇਲਾਜ ਲਈ ਇਨਫੈਕਟਿਡ ਫਸਲ ਦੇ ਪੱਤੇ ਦੀ ਸਾਫ਼ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ ਜਾਂ ਆਪਣੇ ਕੈਮਰੇ ਨਾਲ ਫੋਟੋ ਖਿੱਚੋ।",
     lbl_upload_click: "ਇੱਥੇ ਕਲਿੱਕ ਕਰੋ ਜਾਂ ਪੱਤੇ ਦੀ ਫੋਟੋ ਖਿੱਚ ਕੇ ਲਿਆਓ",
-    lbl_upload_formats: "JPG, PNG ਫਾਈਲਾਂ ਦਾ ਸਮਰਥਨ (ਅਧਿਕਤਮ 5MB)",
+    lbl_upload_formats: "JPG, PNG, WEBP ਫਾਈਲਾਂ ਦਾ ਸਮਰਥਨ (ਅਧਿਕਤਮ 5MB)",
     lbl_step_mandi: "ਕਦਮ 01 — ਬਾਜ਼ਾਰ ਦੇ ਭਾਅ",
     lbl_title_mandi: "ਮੰਡੀ ਬਾਜ਼ਾਰ ਦੇ ਭਾਅ (ਤਾਜ਼ਾ ਜਾਣਕਾਰੀ)",
     lbl_sub_mandi: "ਆਪਣੀ ਫਸਲ ਦਾ ਸਭ ਤੋਂ ਵਧੀਆ ਮੁੱਲ ਪ੍ਰਾਪਤ ਕਰਨ ਲਈ ਭਾਰਤ ਦੇ ਖੇਤਰੀ ਬਾਜ਼ਾਰਾਂ (ਮੰਡੀਆਂ) ਦੇ ਥੋਕ ਭਾਅ ਦੇਖੋ।",
@@ -842,7 +949,15 @@ function changeLanguage(langCode) {
   document.querySelector('#soilTabContent .section-title').innerText = t.title;
   document.querySelector('#soilTabContent .section-sub').innerText = t.subtitle;
   document.querySelector('#soilTabContent .section-label').innerText = t.step_input;
-  writeText('predictBtn', t.btn_predict);
+  const predictBtnText = document.querySelector('#predictBtn .btn-text');
+  if (predictBtnText) {
+    const textNodes = Array.from(predictBtnText.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
+    if (textNodes.length > 0) {
+      textNodes[textNodes.length - 1].nodeValue = ` ${t.btn_predict}`;
+    } else {
+      predictBtnText.appendChild(document.createTextNode(t.btn_predict));
+    }
+  }
   
   // Predictions results titles
   document.querySelector('#results .section-label').innerText = t.step_results;
@@ -906,6 +1021,16 @@ function changeLanguage(langCode) {
 // 🩺 AI LEAF DISEASE PREDICTION
 // =======================
 let selectedDiseaseFile = null;
+let previewObjectUrl = null;
+const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function revokePreviewUrl() {
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = null;
+  }
+}
 
 function triggerFileInput() {
   document.getElementById('diseaseFile').click();
@@ -915,20 +1040,30 @@ function handleFileSelect(event) {
   const file = event.target.files[0];
   if (!file) return;
 
+  if (!ALLOWED_UPLOAD_TYPES.has((file.type || '').toLowerCase())) {
+    showError('Unsupported image format. Please select a JPG, PNG, or WEBP image.');
+    event.target.value = '';
+    return;
+  }
+  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+    showError('Image file must be non-empty and under 5MB.');
+    event.target.value = '';
+    return;
+  }
+
+  hideError();
   selectedDiseaseFile = file;
-  
-  // Render local preview
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    document.getElementById('leafPreview').src = e.target.result;
-    document.getElementById('uploadZone').style.display = 'none';
-    document.getElementById('previewArea').style.display = 'block';
-  };
-  reader.readAsDataURL(file);
+  revokePreviewUrl();
+  previewObjectUrl = URL.createObjectURL(file);
+  document.getElementById('leafPreview').src = previewObjectUrl;
+  document.getElementById('uploadZone').style.display = 'none';
+  document.getElementById('previewArea').style.display = 'block';
 }
 
 function clearDiseaseTab() {
   selectedDiseaseFile = null;
+  revokePreviewUrl();
+  document.getElementById('leafPreview').removeAttribute('src');
   document.getElementById('diseaseFile').value = '';
   document.getElementById('uploadZone').style.display = 'block';
   document.getElementById('previewArea').style.display = 'none';
@@ -954,26 +1089,24 @@ async function submitDiseaseDiagnosis() {
   try {
     const response = await fetchWithRetry(`${API_URL}/predict-disease`, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('cropiq_token') || ''}`
-        // Do NOT set Content-Type header when sending FormData!
-      },
+      headers: getAuthHeaders(false),
       body: formData
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || "Diagnosis failed");
 
-    // Render diagnostic card
+    // Render diagnostic card (textContent prevents XSS)
     document.getElementById('diseaseResultCard').style.display = 'block';
-    document.getElementById('diseaseName').innerText = data.disease;
-    document.getElementById('diseaseConfidence').innerText = `${data.confidence}%`;
-    document.getElementById('diseaseRemedy').innerText = data.remedy;
-    
-    // Ratios
-    document.getElementById('metricGreen').innerText = `${data.metrics.green_pct}%`;
-    document.getElementById('metricYellow').innerText = `${data.metrics.yellow_pct}%`;
-    document.getElementById('metricNecrosis').innerText = `${data.metrics.necrosis_pct}%`;
+    document.getElementById('diseaseName').textContent = String(data.disease ?? '');
+    document.getElementById('diseaseConfidence').textContent = `${data.confidence ?? 0}%`;
+    document.getElementById('diseaseRemedy').textContent = String(data.remedy ?? '');
+
+    if (data.metrics) {
+      document.getElementById('metricGreen').textContent = `${data.metrics.green_pct ?? 0}%`;
+      document.getElementById('metricYellow').textContent = `${data.metrics.yellow_pct ?? 0}%`;
+      document.getElementById('metricNecrosis').textContent = `${data.metrics.necrosis_pct ?? 0}%`;
+    }
 
     // Apply color coding based on status
     const card = document.getElementById('diseaseResultCard');
@@ -1005,8 +1138,8 @@ let lastFetchedMandiPrices = [];
 function renderMandiList(prices) {
   const grid = document.getElementById('mandiPricesGrid');
   if (!grid) return;
-  grid.innerHTML = '';
-  
+  grid.replaceChildren();
+
   const currentLang = localStorage.getItem('cropiq_lang') || 'en';
 
   prices.forEach(p => {
@@ -1014,35 +1147,73 @@ function renderMandiList(prices) {
     card.className = 'mandi-card';
 
     const isUp = p.trend === 'up';
-    const trendBadge = isUp 
-      ? `<span class="mandi-trend-badge trend-up">▲ UP</span>` 
-      : `<span class="mandi-trend-badge trend-down">▼ DOWN</span>`;
+    const header = document.createElement('div');
+    header.className = 'mandi-header';
 
-    const commodityName = getTranslatedCommodity(p.commodity, currentLang);
-    const mandiName = getTranslatedLocation(p.mandi, currentLang);
-    const stateName = getTranslatedLocation(p.state, currentLang);
+    const titleWrap = document.createElement('div');
+    const commodityEl = document.createElement('h3');
+    commodityEl.className = 'mandi-commodity';
+    commodityEl.textContent = String(getTranslatedCommodity(p.commodity, currentLang) ?? '');
 
-    card.innerHTML = `
-      <div class="mandi-header">
-        <div>
-          <h3 class="mandi-commodity">${commodityName}</h3>
-          <span class="mandi-location">${mandiName}, ${stateName}</span>
-        </div>
-        ${trendBadge}
-      </div>
-      <div class="mandi-prices-row">
-        <div>
-          <span class="mandi-price-lbl">Average Price</span>
-          <div class="mandi-price-val">₹${p.avg} <span style="font-size:0.7rem; font-weight:500; opacity:0.6;">/ quintal</span></div>
-          <div style="font-size:0.75rem; font-weight:600; color:var(--marigold-500); margin-top:2px;">(₹${(p.avg / 100).toFixed(2)} / kg)</div>
-        </div>
-        <div style="text-align: right;">
-          <span class="mandi-price-lbl">Range (Min - Max)</span>
-          <div style="font-size:0.85rem; font-weight:600; margin-top:2px;">₹${p.min} - ₹${p.max}</div>
-          <span style="font-size:0.68rem; opacity:0.6;">(₹${(p.min / 100).toFixed(1)} - ₹${(p.max / 100).toFixed(1)} / kg)</span>
-        </div>
-      </div>
-    `;
+    const locEl = document.createElement('span');
+    locEl.className = 'mandi-location';
+    locEl.textContent = `${getTranslatedLocation(p.mandi, currentLang)}, ${getTranslatedLocation(p.state, currentLang)}`;
+
+    titleWrap.appendChild(commodityEl);
+    titleWrap.appendChild(locEl);
+
+    const trendBadge = document.createElement('span');
+    trendBadge.className = `mandi-trend-badge ${isUp ? 'trend-up' : 'trend-down'}`;
+    trendBadge.textContent = isUp ? '▲ UP' : '▼ DOWN';
+
+    header.appendChild(titleWrap);
+    header.appendChild(trendBadge);
+
+    const avg = Number(p.avg) || 0;
+    const min = Number(p.min) || 0;
+    const max = Number(p.max) || 0;
+
+    const row = document.createElement('div');
+    row.className = 'mandi-prices-row';
+
+    const leftCol = document.createElement('div');
+    const avgLbl = document.createElement('span');
+    avgLbl.className = 'mandi-price-lbl';
+    avgLbl.textContent = 'Average Price';
+    const avgVal = document.createElement('div');
+    avgVal.className = 'mandi-price-val';
+    avgVal.textContent = `₹${avg} `;
+    const unitSpan = document.createElement('span');
+    unitSpan.style.cssText = 'font-size:0.7rem; font-weight:500; opacity:0.6;';
+    unitSpan.textContent = '/ quintal';
+    avgVal.appendChild(unitSpan);
+    const avgKg = document.createElement('div');
+    avgKg.style.cssText = 'font-size:0.75rem; font-weight:600; color:var(--marigold-500); margin-top:2px;';
+    avgKg.textContent = `(₹${(avg / 100).toFixed(2)} / kg)`;
+    leftCol.appendChild(avgLbl);
+    leftCol.appendChild(avgVal);
+    leftCol.appendChild(avgKg);
+
+    const rightCol = document.createElement('div');
+    rightCol.style.textAlign = 'right';
+    const rangeLbl = document.createElement('span');
+    rangeLbl.className = 'mandi-price-lbl';
+    rangeLbl.textContent = 'Range (Min - Max)';
+    const rangeVal = document.createElement('div');
+    rangeVal.style.cssText = 'font-size:0.85rem; font-weight:600; margin-top:2px;';
+    rangeVal.textContent = `₹${min} - ₹${max}`;
+    const rangeKg = document.createElement('span');
+    rangeKg.style.cssText = 'font-size:0.68rem; opacity:0.6;';
+    rangeKg.textContent = `(₹${(min / 100).toFixed(1)} - ₹${(max / 100).toFixed(1)} / kg)`;
+    rightCol.appendChild(rangeLbl);
+    rightCol.appendChild(rangeVal);
+    rightCol.appendChild(rangeKg);
+
+    row.appendChild(leftCol);
+    row.appendChild(rightCol);
+
+    card.appendChild(header);
+    card.appendChild(row);
     grid.appendChild(card);
   });
 }
@@ -1054,7 +1225,10 @@ async function fetchMandiPrices() {
   }
 
   const grid = document.getElementById('mandiPricesGrid');
-  grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--gray-500); font-weight:600;">Loading fresh market feeds... ⏳</div>';
+  const loadingDiv = document.createElement('div');
+  loadingDiv.style.cssText = 'grid-column:1/-1; text-align:center; padding:40px; color:var(--gray-500); font-weight:600;';
+  loadingDiv.textContent = 'Loading fresh market feeds... ⏳';
+  grid.replaceChildren(loadingDiv);
 
   try {
     const response = await fetchWithRetry(`${API_URL}/market-prices`, {
@@ -1062,14 +1236,17 @@ async function fetchMandiPrices() {
       headers: getAuthHeaders()
     });
 
-    const data = await response.json();
-    if (!response.ok) throw new Error("Could not retrieve market rates");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not retrieve market rates");
 
-    lastFetchedMandiPrices = data.prices;
-    renderMandiList(data.prices);
+    lastFetchedMandiPrices = Array.isArray(data.prices) ? data.prices : [];
+    renderMandiList(lastFetchedMandiPrices);
 
   } catch (err) {
-    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px; color:#b91c1c; font-weight:600;">Error: ${err.message}</div>`;
+    const errDiv = document.createElement('div');
+    errDiv.style.cssText = 'grid-column:1/-1; text-align:center; padding:40px; color:#b91c1c; font-weight:600;';
+    errDiv.textContent = `Error: ${err.message || 'Could not retrieve market rates'}`;
+    grid.replaceChildren(errDiv);
   }
 }
 
@@ -1127,7 +1304,9 @@ function captureCameraPhoto() {
     const preview = document.getElementById('leafPreview');
     const previewArea = document.getElementById('previewArea');
     if (preview && previewArea) {
-      preview.src = URL.createObjectURL(capturedFile);
+      revokePreviewUrl();
+      previewObjectUrl = URL.createObjectURL(capturedFile);
+      preview.src = previewObjectUrl;
       previewArea.style.display = 'block';
     }
 
@@ -1143,6 +1322,28 @@ function captureCameraPhoto() {
 document.addEventListener('DOMContentLoaded', () => {
   // Hide error banner on startup
   hideError();
+
+  // Bind UI event listeners (CSP-safe — no inline event attributes)
+  document.getElementById('langSelect')?.addEventListener('change', (e) => changeLanguage(e.target.value));
+  document.getElementById('mobileLangSelect')?.addEventListener('change', (e) => changeLanguage(e.target.value));
+  document.getElementById('soil-tab-btn')?.addEventListener('click', () => switchTab('soil-tab'));
+  document.getElementById('disease-tab-btn')?.addEventListener('click', () => switchTab('disease-tab'));
+  document.getElementById('mandi-tab-btn')?.addEventListener('click', () => switchTab('mandi-tab'));
+  document.getElementById('weatherBtn')?.addEventListener('click', handleWeatherDetect);
+  document.getElementById('probeBtn')?.addEventListener('click', handleProbeSimulate);
+  document.getElementById('predictBtn')?.addEventListener('click', handlePredict);
+  document.getElementById('resetBtn')?.addEventListener('click', handleReset);
+  document.getElementById('captureBtn')?.addEventListener('click', captureCameraPhoto);
+  document.getElementById('closeCameraBtn')?.addEventListener('click', stopCameraStream);
+  document.getElementById('uploadZone')?.addEventListener('click', triggerFileInput);
+  document.getElementById('diseaseFile')?.addEventListener('change', handleFileSelect);
+  document.getElementById('webcamBtn')?.addEventListener('click', startCameraStream);
+  document.getElementById('diagnoseBtn')?.addEventListener('click', submitDiseaseDiagnosis);
+  document.getElementById('cancelDiseaseBtn')?.addEventListener('click', clearDiseaseTab);
+  document.getElementById('speakDiseaseBtn')?.addEventListener('click', () => speakText('diseaseResultCard'));
+  document.getElementById('refreshMandiBtn')?.addEventListener('click', fetchMandiPrices);
+  document.getElementById('loginRequiredModal')?.addEventListener('click', closeLoginModalOnOverlay);
+  document.getElementById('closeLoginModalBtn')?.addEventListener('click', closeLoginRequiredModal);
 
   // Load language settings
   const cachedLang = localStorage.getItem('cropiq_lang') || 'en';
