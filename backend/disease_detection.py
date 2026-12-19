@@ -12,15 +12,23 @@ Attribution:
 
 import os
 import io
+import hmac
+import hashlib
 import logging
-from typing import Dict, Any, List, Optional, Tuple
+import threading
+from typing import Dict, Any, Optional, Tuple
 from PIL import Image, UnidentifiedImageError
-import numpy as np
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
 
 logger = logging.getLogger("cropiq.disease_detection")
+
+# Protect against image decompression bomb (pixel-flood) DoS attacks
+Image.MAX_IMAGE_PIXELS = 16_000_000
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB — matches frontend upload limit
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
+DEFAULT_DISEASE_MODEL_SHA256 = "f98f1440f57a60d35dbd6d41c2062e868512b0f72812f76610983b3e29ace929"
 
 # ==============================================================================
 # 1. 38 PLANTVILLAGE CLASSES & METADATA
@@ -286,13 +294,21 @@ TRANSFORM = transforms.Compose([
 # 3. SINGLETON MODEL HOLDER
 # ==============================================================================
 _MODEL: Optional[nn.Module] = None
+_MODEL_LOCK = threading.Lock()
 _DEVICE = torch.device("cpu")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "models", "resnet18_plant_disease.pth")
 
-# Fallback path if model is in plant-disease-detection
-FALLBACK_MODEL_PATH = os.path.join(os.path.dirname(BASE_DIR), "plant-disease-detection", "resnet18_plant_disease.pth")
+def _verify_file_sha256(path: str, expected_hex: str) -> None:
+    """Verify model file integrity before deserialization."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual_hex = digest.hexdigest().lower()
+    if not hmac.compare_digest(actual_hex, expected_hex.strip().lower()):
+        raise RuntimeError("Plant disease model checksum verification failed.")
 
 def build_architecture() -> nn.Module:
     """Build ResNet18 with 38 output classes."""
@@ -306,22 +322,29 @@ def build_architecture() -> nn.Module:
 
 def get_disease_model() -> nn.Module:
     """
-    Load and cache the PyTorch ResNet-18 model into memory once (Singleton).
+    Load and cache the PyTorch ResNet-18 model into memory once (thread-safe singleton).
+    Uses weights_only=True and SHA-256 verification to prevent unsafe deserialization.
     """
     global _MODEL
-    if _MODEL is None:
-        target_path = MODEL_PATH if os.path.exists(MODEL_PATH) else FALLBACK_MODEL_PATH
-        if not os.path.exists(target_path):
-            raise FileNotFoundError(f"Model file not found at {MODEL_PATH} or {FALLBACK_MODEL_PATH}")
-            
-        logger.info(f"Loading ResNet-18 plant disease model from: {target_path}")
-        model = build_architecture()
-        state_dict = torch.load(target_path, map_location=_DEVICE)
-        model.load_state_dict(state_dict)
-        model.to(_DEVICE)
-        model.eval()
-        _MODEL = model
-        logger.info("Plant disease detection model loaded successfully into memory.")
+    if _MODEL is not None:
+        return _MODEL
+
+    with _MODEL_LOCK:
+        if _MODEL is None:
+            if not os.path.isfile(MODEL_PATH):
+                raise FileNotFoundError("Plant disease model weights are missing.")
+
+            expected_sha = os.environ.get("DISEASE_MODEL_SHA256") or DEFAULT_DISEASE_MODEL_SHA256
+            _verify_file_sha256(MODEL_PATH, expected_sha)
+
+            logger.info("Loading ResNet-18 plant disease model from verified weights.")
+            model = build_architecture()
+            state_dict = torch.load(MODEL_PATH, map_location=_DEVICE, weights_only=True)
+            model.load_state_dict(state_dict)
+            model.to(_DEVICE)
+            model.eval()
+            _MODEL = model
+            logger.info("Plant disease detection model loaded successfully into memory.")
     return _MODEL
 
 # ==============================================================================
@@ -333,7 +356,7 @@ def compute_color_metrics(image: Image.Image) -> Dict[str, float]:
     chlorosis/mildew yellow, and necrotic lesion/blight tones.
     """
     thumb = image.resize((100, 100)).convert("RGB")
-    pixels = list(thumb.getdata())
+    pixels = list(thumb.getdata()) if not hasattr(thumb, "get_flattened_data") else list(thumb.get_flattened_data())
     total = float(len(pixels))
     
     yellow_count = 0
@@ -392,16 +415,27 @@ def predict_leaf_disease(image_bytes: bytes) -> Dict[str, Any]:
     """
     if not image_bytes or len(image_bytes) == 0:
         raise ValueError("Image file is empty.")
-        
-    if len(image_bytes) > 10 * 1024 * 1024:
-        raise ValueError("Image file exceeds 10MB limit.")
-        
+
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise ValueError("Image file exceeds 5MB limit.")
+
     try:
-        image = Image.open(io.BytesIO(image_bytes))
-        image.verify()  # Validate image integrity
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            detected_format = (img.format or "").upper()
+            if detected_format not in ALLOWED_IMAGE_FORMATS:
+                raise ValueError("Unsupported image format. Allowed formats: JPG, PNG, WEBP.")
+            img.verify()  # Validate image integrity
+
         # Re-open after verify() because verify() exhausts file pointer
-        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    except (UnidentifiedImageError, Exception) as e:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            if (img.width * img.height) > Image.MAX_IMAGE_PIXELS:
+                raise ValueError("Image dimensions are too large.")
+            image = img.convert("RGB")
+    except ValueError:
+        raise
+    except Image.DecompressionBombError as e:
+        raise ValueError("Image dimensions exceed safe limits.") from e
+    except (UnidentifiedImageError, OSError) as e:
         raise ValueError("Uploaded file is not a valid or readable image.") from e
 
     # Compute genuine visual leaf metrics

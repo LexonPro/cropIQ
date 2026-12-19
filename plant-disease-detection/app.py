@@ -14,7 +14,7 @@ def load_model():
         torch.nn.Dropout(p=0.5),
         torch.nn.Linear(num_ftrs, 38)
     )
-    model.load_state_dict(torch.load("resnet18_plant_disease.pth", map_location=torch.device('cpu')))
+    model.load_state_dict(torch.load("resnet18_plant_disease.pth", map_location=torch.device('cpu'), weights_only=True))
     model.eval()
     return model
 
