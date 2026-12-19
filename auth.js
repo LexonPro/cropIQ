@@ -1,36 +1,62 @@
 /**
- * CropIQ — auth.js  (v2 — Real Backend Auth)
+ * CropIQ — auth.js (v3 — Real Backend Auth, CSP-clean, Remember Me support)
  *
- * Calls FastAPI /auth/register and /auth/login endpoints.
- * Stores JWT token in localStorage — NOT the password.
- * Password never touches the browser after being sent to backend.
+ * Calls FastAPI /auth/register, /auth/login, and /auth/me endpoints.
+ * Stores JWT in sessionStorage by default, or localStorage only if "Remember me" is checked.
+ * Password never persists in browser storage.
  */
 
-// =======================
-// 🔗 API URL
-// =======================
-const API_URL = "https://smart-crop-advisory-system-2.onrender.com";
+const API_URL = (typeof window !== 'undefined' && window.CROPIQ_API_URL)
+  ? window.CROPIQ_API_URL
+  : (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+    ? (window.location.port === '10000' ? '' : 'http://127.0.0.1:10000')
+    : 'https://smart-crop-advisory-system-2.onrender.com';
+
+const SESSION_KEY  = 'cropiq_token';
+const NAME_KEY     = 'cropiq_name';
+const EMAIL_KEY    = 'cropiq_email';
+const ROLE_KEY     = 'cropiq_role';
+const IS_ADMIN_KEY = 'cropiq_is_admin';
 
 // =======================
 // 🗝️ TOKEN HELPERS
 // =======================
-function saveSession(token, name, email, isAdmin = false) {
-  localStorage.setItem('cropiq_token',    token);
-  localStorage.setItem('cropiq_name',     name);
-  localStorage.setItem('cropiq_email',    email);
-  localStorage.setItem('cropiq_is_admin', isAdmin ? 'true' : 'false');
+function saveSession(token, name, email, role = 'user', remember = false) {
+  clearSession();
+  const target = remember ? localStorage : sessionStorage;
+  try {
+    target.setItem(SESSION_KEY, token);
+    target.setItem(NAME_KEY, name || '');
+    target.setItem(EMAIL_KEY, email || '');
+    target.setItem(ROLE_KEY, role === 'admin' ? 'admin' : 'user');
+    target.setItem(IS_ADMIN_KEY, role === 'admin' ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function clearSession() {
-  localStorage.removeItem('cropiq_token');
-  localStorage.removeItem('cropiq_name');
-  localStorage.removeItem('cropiq_email');
-  localStorage.removeItem('cropiq_is_admin');
+  [sessionStorage, localStorage].forEach((store) => {
+    try {
+      store.removeItem(SESSION_KEY);
+      store.removeItem(NAME_KEY);
+      store.removeItem(EMAIL_KEY);
+      store.removeItem(ROLE_KEY);
+      store.removeItem(IS_ADMIN_KEY);
+    } catch {
+      // ignore
+    }
+  });
 }
 
-function getToken()   { return localStorage.getItem('cropiq_token')  || ''; }
-function getName()    { return localStorage.getItem('cropiq_name')   || ''; }
-function isLoggedIn() { return !!getToken(); }
+function getToken() {
+  try {
+    const tok = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || '';
+    return tok === 'bypassed-token' ? '' : tok;
+  } catch {
+    return '';
+  }
+}
 
 // =======================
 // 🔀 TAB SWITCHER
@@ -43,8 +69,8 @@ function switchTab(tab) {
   const panelLogin = document.getElementById('panelLogin');
   const panelReg   = document.getElementById('panelRegister');
 
-  tabLogin.classList.toggle('active',  isLogin);
-  tabReg.classList.toggle('active',   !isLogin);
+  tabLogin.classList.toggle('active', isLogin);
+  tabReg.classList.toggle('active', !isLogin);
   slider.classList.toggle('slide-right', !isLogin);
 
   panelLogin.style.display = isLogin ? '' : 'none';
@@ -94,17 +120,33 @@ function setBtnLoading(btnId, isLoading) {
 // =======================
 function togglePassword(inputId, btn) {
   const input   = document.getElementById(inputId);
+  if (!input || !btn) return;
   const eyeShow = btn.querySelector('.eye-show');
   const eyeHide = btn.querySelector('.eye-hide');
   const hidden  = input.type === 'password';
-  input.type            = hidden ? 'text'  : 'password';
-  eyeShow.style.display = hidden ? 'none'  : '';
-  eyeHide.style.display = hidden ? ''      : 'none';
+  input.type = hidden ? 'text' : 'password';
+  if (eyeShow) eyeShow.style.display = hidden ? 'none' : '';
+  if (eyeHide) eyeHide.style.display = hidden ? '' : 'none';
 }
 
 // =======================
-// 🔐 PASSWORD STRENGTH
+// 🔐 PASSWORD STRENGTH (aligned with backend policy)
 // =======================
+function getUtf8ByteLength(str) {
+  return new TextEncoder().encode(str).length;
+}
+
+function validatePasswordPolicy(pw) {
+  if (!pw) return 'Please enter a password.';
+  if (getUtf8ByteLength(pw) > 72) return 'Password must not exceed 72 characters.';
+  if (pw.length < 8) return 'Password must be at least 8 characters long.';
+  if (pw.length >= 12) return null;
+  if (!/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/[0-9]/.test(pw)) {
+    return 'Password must contain uppercase, lowercase, and a number (or be 12+ characters).';
+  }
+  return null;
+}
+
 function checkPasswordStrength(pw) {
   const wrap  = document.getElementById('pwStrengthWrap');
   const fill  = document.getElementById('pwStrengthFill');
@@ -115,28 +157,18 @@ function checkPasswordStrength(pw) {
   wrap.style.display = 'flex';
 
   let score = 0;
-  if (pw.length >= 6)               score++;
-  if (pw.length >= 10)              score++;
-  if (/[A-Z]/.test(pw))             score++;
-  if (/[0-9]/.test(pw))             score++;
-  if (/[^A-Za-z0-9]/.test(pw))     score++;
+  if (pw.length >= 8)            score++;
+  if (pw.length >= 12)           score++;
+  if (/[A-Z]/.test(pw))          score++;
+  if (/[0-9]/.test(pw))          score++;
+  if (/[^A-Za-z0-9]/.test(pw))   score++;
 
   const level = score <= 2 ? 'weak' : score <= 3 ? 'medium' : 'strong';
-  const text  = { weak:'Weak', medium:'Medium', strong:'Strong' }[level];
+  const text  = { weak: 'Weak', medium: 'Medium', strong: 'Strong' }[level];
 
-  fill.className  = `pw-strength-fill ${level}`;
+  fill.className = `pw-strength-fill ${level}`;
   label.className = `pw-strength-label ${level}`;
   label.textContent = text;
-}
-
-// =======================
-// ↵ ENTER KEY
-// =======================
-function enterSubmit(event, fnName) {
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    window[fnName]();
-  }
 }
 
 // =======================
@@ -155,11 +187,11 @@ function shakeCard() {
 // ✅ VALIDATION HELPERS
 // =======================
 function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  return email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
 function sleep(ms) {
-  return new Promise(r => setTimeout(r, ms));
+  return new Promise((r) => setTimeout(r, ms));
 }
 
 // =======================
@@ -168,10 +200,12 @@ function sleep(ms) {
 async function handleLogin() {
   hideAuthBanner('loginError');
 
-  const email    = document.getElementById('loginEmail').value.trim().toLowerCase();
-  const password = document.getElementById('loginPassword').value;
+  const emailEl  = document.getElementById('loginEmail');
+  const pwEl     = document.getElementById('loginPassword');
+  const remember = Boolean(document.getElementById('rememberMe')?.checked);
+  const email    = emailEl.value.trim().toLowerCase();
+  const password = pwEl.value;
 
-  // Client-side validation first
   if (!email) {
     showAuthError('loginError', 'loginErrorMsg', 'Please enter your email address.');
     return;
@@ -194,31 +228,34 @@ async function handleLogin() {
       body:    JSON.stringify({ email, password })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      // 401 = wrong credentials, 403 = deactivated
-      showAuthError('loginError', 'loginErrorMsg',
-        data.detail || 'Invalid email or password.');
+      if (res.status === 429) {
+        showAuthError('loginError', 'loginErrorMsg',
+          data.detail || 'Too many attempts. Please wait and try again.');
+      } else {
+        showAuthError('loginError', 'loginErrorMsg',
+          data.detail || 'Invalid email or password.');
+      }
       shakeCard();
       return;
     }
 
-    // ✅ Save token (NOT password) to localStorage
-    saveSession(data.token, data.name, data.email, data.is_admin);
+    pwEl.value = '';
+    saveSession(data.token, data.name, data.email, data.role || 'user', remember);
 
-    // Admin → go to admin dashboard
-    if (data.is_admin) {
-      window.location.href = '/admin';
+    // Only redirect to admin panel if backend explicitly provides a safe relative path
+    if (data.is_admin && typeof data.admin_panel_url === 'string' &&
+        data.admin_panel_url.startsWith('/') && !data.admin_panel_url.startsWith('//')) {
+      window.location.href = `${API_URL}${data.admin_panel_url}`;
       return;
     }
 
-    // Regular user → go to main app
     window.location.href = 'index.html';
 
   } catch (err) {
-    // Network error — server cold start or down
-    if (err.message.includes('Failed to fetch')) {
+    if (err && String(err.message).includes('Failed to fetch')) {
       showAuthError('loginError', 'loginErrorMsg',
         '⏳ Server is waking up, please wait ~30s and try again.');
     } else {
@@ -237,15 +274,19 @@ async function handleRegister() {
   hideAuthBanner('registerError');
   hideAuthBanner('registerSuccess');
 
-  const name     = document.getElementById('regName').value.trim();
-  const email    = document.getElementById('regEmail').value.trim().toLowerCase();
-  const password = document.getElementById('regPassword').value;
-  const confirm  = document.getElementById('regConfirm').value;
+  const nameEl   = document.getElementById('regName');
+  const emailEl  = document.getElementById('regEmail');
+  const pwEl     = document.getElementById('regPassword');
+  const confEl   = document.getElementById('regConfirm');
 
-  // Validation
-  if (!name || name.length < 2) {
+  const name     = nameEl.value.trim();
+  const email    = emailEl.value.trim().toLowerCase();
+  const password = pwEl.value;
+  const confirm  = confEl.value;
+
+  if (!name || name.length < 2 || name.length > 80 || /[<>`]/.test(name)) {
     showAuthError('registerError', 'registerErrorMsg',
-      'Please enter your full name (min 2 characters).');
+      'Please enter a valid full name (2–80 characters).');
     return;
   }
   if (!email || !isValidEmail(email)) {
@@ -253,9 +294,9 @@ async function handleRegister() {
       'Please enter a valid email address.');
     return;
   }
-  if (!password || password.length < 6) {
-    showAuthError('registerError', 'registerErrorMsg',
-      'Password must be at least 6 characters.');
+  const pwErr = validatePasswordPolicy(password);
+  if (pwErr) {
+    showAuthError('registerError', 'registerErrorMsg', pwErr);
     return;
   }
   if (password !== confirm) {
@@ -273,26 +314,27 @@ async function handleRegister() {
       body:    JSON.stringify({ name, email, password })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      // 400 = email already exists or bad input
       showAuthError('registerError', 'registerErrorMsg',
         data.detail || 'Registration failed. Please try again.');
       return;
     }
 
-    // ✅ Auto-login: save token from register response
-    saveSession(data.token, data.name, data.email, false);
+    pwEl.value = '';
+    confEl.value = '';
+    saveSession(data.token, data.name, data.email, 'user', false);
 
+    const firstName = String(data.name || 'Farmer').split(' ')[0];
     showAuthSuccess('registerSuccess', 'registerSuccessMsg',
-      `Welcome, ${data.name.split(' ')[0]}! Signing you in...`);
+      `Welcome, ${firstName}! Signing you in...`);
 
-    await sleep(1200);
+    await sleep(1000);
     window.location.href = 'index.html';
 
   } catch (err) {
-    if (err.message.includes('Failed to fetch')) {
+    if (err && String(err.message).includes('Failed to fetch')) {
       showAuthError('registerError', 'registerErrorMsg',
         '⏳ Server is waking up, please wait ~30s and try again.');
     } else {
@@ -305,7 +347,7 @@ async function handleRegister() {
 }
 
 // =======================
-// 🔓 FORGOT PASSWORD MODAL
+// 🔓 FORGOT PASSWORD MODAL (truthful status — no fake email confirmation)
 // =======================
 function showForgotModal() {
   document.getElementById('forgotModal').classList.add('open');
@@ -324,57 +366,88 @@ function closeForgotOnOverlay(e) {
   if (e.target === document.getElementById('forgotModal')) closeForgotModal();
 }
 
-async function handleForgot() {
+function handleForgot() {
   hideAuthBanner('forgotError');
   hideAuthBanner('forgotSuccess');
 
   const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
-
   if (!email || !isValidEmail(email)) {
     showAuthError('forgotError', 'forgotErrorMsg',
       'Please enter a valid email address.');
     return;
   }
 
-  setBtnLoading('forgotBtn', true);
-
-  try {
-    const res  = await fetch(`${API_URL}/auth/forgot-password`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ email })
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      showAuthError('forgotError', 'forgotErrorMsg',
-        data.detail || 'No account found with that email.');
-      return;
-    }
-    showAuthSuccess('forgotSuccess', null, null);
-
-  } catch (err) {
-    // Endpoint may not be implemented yet — show friendly message
-    showAuthSuccess('forgotSuccess', null, null);
-  } finally {
-    setBtnLoading('forgotBtn', false);
-  }
+  showAuthError(
+    'forgotError',
+    'forgotErrorMsg',
+    'Self-service email reset is not configured yet. Please contact support@cropiq.com.'
+  );
 }
 
 // =======================
-// 🚀 INIT
+// 🚀 INIT & EVENT BINDINGS (CSP-safe — no inline handlers)
 // =======================
-(function init() {
-  // If already logged in, skip login page
-  if (isLoggedIn()) {
-    window.location.href = 'index.html';
-  }
-})();
+document.addEventListener('DOMContentLoaded', async () => {
+  // Bind tab buttons
+  document.getElementById('tabLogin')?.addEventListener('click', () => switchTab('login'));
+  document.getElementById('tabRegister')?.addEventListener('click', () => switchTab('register'));
+  document.getElementById('switchToRegisterBtn')?.addEventListener('click', () => switchTab('register'));
+  document.getElementById('switchToLoginBtn')?.addEventListener('click', () => switchTab('login'));
 
-// =======================
-// ⏳ PRE-EMPTIVE WAKE UP PING
-// =======================
+  // Login bindings
+  document.getElementById('loginBtn')?.addEventListener('click', handleLogin);
+  document.getElementById('loginEmail')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleLogin(); }
+  });
+  document.getElementById('loginPassword')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleLogin(); }
+  });
+  document.getElementById('toggleLoginPw')?.addEventListener('click', function () {
+    togglePassword('loginPassword', this);
+  });
+
+  // Register bindings
+  document.getElementById('registerBtn')?.addEventListener('click', handleRegister);
+  document.getElementById('regPassword')?.addEventListener('input', (e) => {
+    checkPasswordStrength(e.target.value);
+  });
+  ['regName', 'regEmail', 'regPassword', 'regConfirm'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); handleRegister(); }
+    });
+  });
+  document.getElementById('toggleRegPw')?.addEventListener('click', function () {
+    togglePassword('regPassword', this);
+  });
+
+  // Forgot modal bindings
+  document.getElementById('forgotLinkBtn')?.addEventListener('click', showForgotModal);
+  document.getElementById('closeForgotBtn')?.addEventListener('click', closeForgotModal);
+  document.getElementById('forgotModal')?.addEventListener('click', closeForgotOnOverlay);
+  document.getElementById('forgotBtn')?.addEventListener('click', handleForgot);
+  document.getElementById('forgotEmail')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleForgot(); }
+  });
+
+  // Verify existing token with backend before skipping login screen
+  const existing = getToken();
+  if (existing) {
+    try {
+      const res = await fetch(`${API_URL}/auth/me`, {
+        headers: { Authorization: `Bearer ${existing}` }
+      });
+      if (res.ok) {
+        window.location.href = 'index.html';
+        return;
+      }
+      clearSession();
+    } catch {
+      // Backend offline/waking — keep user on login page rather than blind redirect
+    }
+  }
+});
+
+// Pre-emptive backend wake-up ping
 (function wakeBackend() {
-  const API_URL = "https://smart-crop-advisory-system-2.onrender.com";
   fetch(`${API_URL}/health`).catch(() => {});
 })();
