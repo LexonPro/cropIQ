@@ -283,17 +283,17 @@
     <div class="login-error" id="loginError">Invalid admin credentials.</div>
 
     <div class="field">
-      <label>Email</label>
-      <input type="email" id="adminEmail" placeholder="admin@cropiq.com"
-             onkeydown="if(event.key==='Enter') adminLogin()" />
+      <label for="adminEmail">Email</label>
+      <input type="email" id="adminEmail" placeholder="admin@example.com"
+             autocomplete="username" maxlength="120" />
     </div>
     <div class="field">
-      <label>Password</label>
+      <label for="adminPassword">Password</label>
       <input type="password" id="adminPassword" placeholder="••••••••"
-             onkeydown="if(event.key==='Enter') adminLogin()" />
+             autocomplete="current-password" maxlength="128" />
     </div>
 
-    <button class="btn-green" onclick="adminLogin()" id="loginBtn">
+    <button class="btn-green" id="loginBtn" type="button">
       <svg viewBox="0 0 20 20" fill="currentColor" style="width:16px;height:16px"><path fill-rule="evenodd" d="M3 3a1 1 0 011 1v12a1 1 0 11-2 0V4a1 1 0 011-1zm7.707 3.293a1 1 0 010 1.414L9.414 9H17a1 1 0 110 2H9.414l1.293 1.293a1 1 0 01-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
       Sign In to Dashboard
     </button>
@@ -323,7 +323,7 @@
         <div class="admin-avatar">A</div>
         Admin
       </div>
-      <button class="btn-logout" onclick="logout()">Logout</button>
+      <button class="btn-logout" id="logoutBtn" type="button">Logout</button>
     </div>
   </div>
 
@@ -332,15 +332,15 @@
     <!-- Sidebar -->
     <div class="sidebar">
       <div class="sidebar-label">Navigation</div>
-      <button class="nav-item active" id="nav-overview" onclick="showPage('overview')">
+      <button class="nav-item active" id="nav-overview" type="button">
         <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"/></svg>
         Overview
       </button>
-      <button class="nav-item" id="nav-users" onclick="showPage('users')">
+      <button class="nav-item" id="nav-users" type="button">
         <svg viewBox="0 0 20 20" fill="currentColor"><path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/></svg>
         Users
       </button>
-      <button class="nav-item" id="nav-predictions" onclick="showPage('predictions')">
+      <button class="nav-item" id="nav-predictions" type="button">
         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11 4a1 1 0 10-2 0v4a1 1 0 102 0V7zm-3 1a1 1 0 10-2 0v3a1 1 0 102 0V8zM8 9a1 1 0 00-2 0v2a1 1 0 102 0V9z" clip-rule="evenodd"/></svg>
         Predictions
       </button>
@@ -382,7 +382,7 @@
               </div>
               <div style="display:flex;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--gray-100)">
                 <span style="color:var(--gray-500)">Auth method</span>
-                <span style="font-weight:600">JWT (24h)</span>
+                <span style="font-weight:600">JWT (HS256, 30m)</span>
               </div>
               <div style="display:flex;justify-content:space-between">
                 <span style="color:var(--gray-500)">ML Model</span>
@@ -400,7 +400,7 @@
             <div class="section-title">Registered Users</div>
             <span class="section-count" id="userCount">—</span>
           </div>
-          <button class="btn-refresh" onclick="loadUsers()">
+          <button class="btn-refresh" id="refreshUsersBtn" type="button">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
             Refresh
           </button>
@@ -408,8 +408,7 @@
 
         <div class="search-bar">
           <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
-          <input type="text" id="userSearch" placeholder="Search by name or email..."
-                 oninput="filterUsers()" />
+          <input type="text" id="userSearch" placeholder="Search by name or email..." maxlength="120" />
         </div>
 
         <div class="table-wrap">
@@ -447,7 +446,7 @@
             <div class="section-title">Prediction Logs</div>
             <span class="section-count" id="predCount">—</span>
           </div>
-          <button class="btn-refresh" onclick="loadPredictions()">
+          <button class="btn-refresh" id="refreshPredsBtn" type="button">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
             Refresh
           </button>
@@ -455,8 +454,7 @@
 
         <div class="search-bar">
           <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
-          <input type="text" id="predSearch" placeholder="Search by email or crop..."
-                 oninput="filterPredictions()" />
+          <input type="text" id="predSearch" placeholder="Search by email or crop..." maxlength="120" />
         </div>
 
         <div class="table-wrap">
@@ -494,351 +492,428 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<script>
-// ─────────────────────────────────────────
-// CONFIG — change this to your Render URL
-// ─────────────────────────────────────────
-const API = "";   // empty = same origin (served from FastAPI)
-                  // if separate: "https://smart-crop-advisory-system-2.onrender.com"
+<script nonce="__CSP_NONCE__">
+(function () {
+  "use strict";
 
-let adminToken  = localStorage.getItem('cropiq_admin_token') || "";
-let allUsers    = [];
-let allPreds    = [];
+  const API = "";  // Same origin (served from FastAPI)
+  const TOKEN_STORAGE_KEY = "cropiq_admin_token";
 
-// ─────────────────────────────────────────
-// TOAST
-// ─────────────────────────────────────────
-function showToast(msg, type = "success") {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.className = `toast show ${type}`;
-  setTimeout(() => t.classList.remove('show'), 3000);
-}
+  // Purge any legacy token stored in persistent localStorage
+  try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch {}
 
-// ─────────────────────────────────────────
-// ADMIN LOGIN
-// ─────────────────────────────────────────
-async function adminLogin() {
-  const email    = document.getElementById('adminEmail').value.trim();
-  const password = document.getElementById('adminPassword').value;
-  const errEl    = document.getElementById('loginError');
-  const btn      = document.getElementById('loginBtn');
+  let adminToken = "";
+  try { adminToken = sessionStorage.getItem(TOKEN_STORAGE_KEY) || ""; } catch {}
+  let allUsers = [];
+  let allPreds = [];
 
-  errEl.style.display = 'none';
-  btn.textContent = 'Signing in...';
-  btn.disabled = true;
+  function saveToken(token) {
+    adminToken = token;
+    try { sessionStorage.setItem(TOKEN_STORAGE_KEY, token); } catch {}
+  }
 
-  try {
-    const res  = await fetch(`${API}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    const data = await res.json();
+  function clearToken() {
+    adminToken = "";
+    try { sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch {}
+    try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch {}
+  }
 
-    if (!res.ok || !data.is_admin) {
-      errEl.textContent = data.detail || "Invalid admin credentials.";
-      errEl.style.display = 'block';
+  function el(tag, attrs, text) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else node.setAttribute(k, v);
+      }
+    }
+    if (text !== undefined && text !== null) {
+      node.textContent = String(text);
+    }
+    return node;
+  }
+
+  function showToast(msg, type = "success") {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.className = `toast show ${type}`;
+    setTimeout(() => t.classList.remove("show"), 3200);
+  }
+
+  function showLoginScreen() {
+    document.getElementById("loginScreen").style.display = "flex";
+    document.getElementById("dashboard").style.display = "none";
+  }
+
+  function showDashboard() {
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("dashboard").style.display = "block";
+  }
+
+  function handleUnauthorized(status) {
+    if (status === 401 || status === 403) {
+      clearToken();
+      showLoginScreen();
+      showToast("Session expired or unauthorized. Please sign in again.", "error");
+      return true;
+    }
+    return false;
+  }
+
+  async function apiFetch(path, options = {}) {
+    const headers = Object.assign({}, options.headers || {});
+    if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+    const res = await fetch(`${API}${path}`, Object.assign({}, options, { headers }));
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      handleUnauthorized(res.status);
+      throw new Error(data.detail || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  async function adminLogin() {
+    const emailEl = document.getElementById("adminEmail");
+    const passwordEl = document.getElementById("adminPassword");
+    const email = emailEl.value.trim().toLowerCase();
+    const password = passwordEl.value;
+    const errEl = document.getElementById("loginError");
+    const btn = document.getElementById("loginBtn");
+
+    errEl.style.display = "none";
+    if (!email || !password) {
+      errEl.textContent = "Please enter both email and password.";
+      errEl.style.display = "block";
       return;
     }
 
-    adminToken = data.token;
-    localStorage.setItem('cropiq_admin_token', adminToken);
+    btn.textContent = "Signing in...";
+    btn.disabled = true;
 
-    document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('dashboard').style.display = 'block';
-    loadOverview();
+    try {
+      const res = await fetch(`${API}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-  } catch (err) {
-    errEl.textContent = "Connection error. Is the server running?";
-    errEl.style.display = 'block';
-  } finally {
-    btn.textContent = 'Sign In to Dashboard';
-    btn.disabled = false;
-  }
-}
-
-// Auto-login if token exists
-window.addEventListener('DOMContentLoaded', () => {
-  if (adminToken) {
-    // Verify token is still valid by fetching stats
-    fetch(`${API}/admin/stats`, {
-      headers: { Authorization: `Bearer ${adminToken}` }
-    }).then(r => {
-      if (r.ok) {
-        document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('dashboard').style.display = 'block';
-        loadOverview();
-      } else {
-        localStorage.removeItem('cropiq_admin_token');
-        adminToken = "";
+      if (!res.ok || !data.is_admin || data.role !== "admin") {
+        errEl.textContent = data.detail || "Invalid admin credentials.";
+        errEl.style.display = "block";
+        return;
       }
-    }).catch(() => {});
+
+      passwordEl.value = "";
+      saveToken(data.token);
+      showDashboard();
+      loadOverview();
+    } catch {
+      errEl.textContent = "Connection error. Is the server running?";
+      errEl.style.display = "block";
+    } finally {
+      btn.textContent = "Sign In to Dashboard";
+      btn.disabled = false;
+    }
   }
-});
 
-function logout() {
-  localStorage.removeItem('cropiq_admin_token');
-  adminToken = "";
-  document.getElementById('loginScreen').style.display = 'flex';
-  document.getElementById('dashboard').style.display = 'none';
-}
+  async function logout() {
+    if (adminToken) {
+      try {
+        await fetch(`${API}/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+      } catch {}
+    }
+    clearToken();
+    document.getElementById("adminPassword").value = "";
+    allUsers = [];
+    allPreds = [];
+    showLoginScreen();
+  }
 
-// ─────────────────────────────────────────
-// PAGE NAVIGATION
-// ─────────────────────────────────────────
-function showPage(name) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  document.getElementById(`page-${name}`).classList.add('active');
-  document.getElementById(`nav-${name}`).classList.add('active');
+  function showPage(name) {
+    document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+    document.getElementById(`page-${name}`).classList.add("active");
+    document.getElementById(`nav-${name}`).classList.add("active");
 
-  if (name === 'overview')    loadOverview();
-  if (name === 'users')       loadUsers();
-  if (name === 'predictions') loadPredictions();
-}
+    if (name === "overview") loadOverview();
+    if (name === "users") loadUsers();
+    if (name === "predictions") loadPredictions();
+  }
 
-// ─────────────────────────────────────────
-// OVERVIEW
-// ─────────────────────────────────────────
-async function loadOverview() {
-  try {
-    const res  = await fetch(`${API}/admin/stats`, {
-      headers: { Authorization: `Bearer ${adminToken}` }
+  async function loadOverview() {
+    try {
+      const data = await apiFetch("/admin/stats");
+      renderStats(data);
+      renderTopCrops(data.top_crops);
+    } catch (err) {
+      showToast("Failed to load stats: " + err.message, "error");
+    }
+  }
+
+  function renderStats(d) {
+    const grid = document.getElementById("statsGrid");
+    const items = [
+      { label: "Total Users", value: d.total_users, sub: `${Number(d.active_users) || 0} active`, cls: "stat-card green" },
+      { label: "Total Predictions", value: d.total_predictions, sub: `${Number(d.predictions_today) || 0} today`, cls: "stat-card" },
+      { label: "New Users Today", value: d.new_users_today, sub: null, cls: "stat-card" },
+      { label: "Predictions Today", value: d.predictions_today, sub: null, cls: "stat-card" },
+    ];
+    const frag = document.createDocumentFragment();
+    for (const item of items) {
+      const card = el("div", { class: item.cls });
+      card.appendChild(el("div", { class: "label" }, item.label));
+      card.appendChild(el("div", { class: "value" }, Number(item.value) || 0));
+      if (item.sub !== null) card.appendChild(el("div", { class: "sub" }, item.sub));
+      frag.appendChild(card);
+    }
+    grid.replaceChildren(frag);
+  }
+
+  function renderTopCrops(crops) {
+    const host = document.getElementById("topCropsBars");
+    if (!crops || crops.length === 0) {
+      const p = el("p", { style: "color:var(--gray-400);font-size:.85rem" }, "No predictions yet.");
+      host.replaceChildren(p);
+      return;
+    }
+    const max = Math.max(1, Number(crops[0].count) || 1);
+    const wrap = el("div", { class: "crop-bars" });
+    for (const c of crops) {
+      const count = Number(c.count) || 0;
+      const pct = Math.max(0, Math.min(100, Math.round((count / max) * 100)));
+      const row = el("div", { class: "crop-bar-row" });
+      row.appendChild(el("div", { class: "crop-bar-label" }, c.top_crop || "Unknown"));
+      const track = el("div", { class: "crop-bar-track" });
+      const fill = el("div", { class: "crop-bar-fill" });
+      fill.style.width = `${pct}%`;
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(el("div", { class: "crop-bar-count" }, count));
+      wrap.appendChild(row);
+    }
+    host.replaceChildren(wrap);
+  }
+
+  function setTableLoading(tbodyId, message) {
+    const tbody = document.getElementById(tbodyId);
+    const tr = el("tr");
+    const td = el("td", { colspan: "8" });
+    td.appendChild(el("div", { class: "loading-spinner" }, message));
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
+  }
+
+  async function loadUsers() {
+    setTableLoading("usersTable", "Loading users...");
+    try {
+      const data = await apiFetch("/admin/users?limit=200&offset=0");
+      allUsers = Array.isArray(data.users) ? data.users : [];
+      document.getElementById("userCount").textContent = String(Number(data.total) || 0);
+      renderUsers(allUsers);
+    } catch (err) {
+      showToast("Failed to load users: " + err.message, "error");
+    }
+  }
+
+  function renderUsers(users) {
+    const tbody = document.getElementById("usersTable");
+    if (users.length === 0) {
+      const tr = el("tr");
+      const td = el("td", { colspan: "8" });
+      const empty = el("div", { class: "empty-state" });
+      empty.appendChild(el("p", null, "No users registered yet."));
+      td.appendChild(empty);
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const u of users) {
+      const userId = Number(u.id);
+      const tr = el("tr", { id: `user-row-${userId}` });
+      tr.appendChild(el("td", { class: "mono" }, `#${userId}`));
+      const nameTd = el("td", null, u.name || "");
+      nameTd.style.fontWeight = "600";
+      tr.appendChild(nameTd);
+      tr.appendChild(el("td", { class: "mono" }, u.email || ""));
+      tr.appendChild(el("td", { class: "mono" }, fmtDate(u.created_at)));
+      tr.appendChild(el("td", { class: "mono" }, u.last_login ? fmtDate(u.last_login) : "—"));
+      const loginsTd = el("td", null, String(Number(u.login_count) || 0));
+      loginsTd.style.textAlign = "center";
+      tr.appendChild(loginsTd);
+
+      const statusTd = el("td");
+      statusTd.appendChild(
+        el("span", { class: `badge ${u.is_active ? "active" : "inactive"}` }, u.is_active ? "Active" : "Inactive")
+      );
+      tr.appendChild(statusTd);
+
+      const actionsTd = el("td");
+      if (u.is_active) {
+        const deactBtn = el("button", { class: "action-btn deactivate", type: "button" }, "Deactivate");
+        deactBtn.addEventListener("click", () => deactivateUser(userId));
+        actionsTd.appendChild(deactBtn);
+      } else {
+        const actBtn = el("button", { class: "action-btn activate", type: "button" }, "Activate");
+        actBtn.addEventListener("click", () => activateUser(userId));
+        actionsTd.appendChild(actBtn);
+      }
+      const delBtn = el("button", { class: "action-btn delete", type: "button" }, "Delete");
+      delBtn.addEventListener("click", () => deleteUser(userId, u.name || ""));
+      actionsTd.appendChild(delBtn);
+
+      tr.appendChild(actionsTd);
+      frag.appendChild(tr);
+    }
+    tbody.replaceChildren(frag);
+  }
+
+  function filterUsers() {
+    const q = document.getElementById("userSearch").value.toLowerCase();
+    renderUsers(
+      allUsers.filter(
+        (u) =>
+          String(u.name || "").toLowerCase().includes(q) ||
+          String(u.email || "").toLowerCase().includes(q)
+      )
+    );
+  }
+
+  async function deactivateUser(id) {
+    if (!confirm("Deactivate this user? Their active sessions will be revoked.")) return;
+    try {
+      await apiFetch(`/admin/users/${encodeURIComponent(id)}/deactivate`, { method: "POST" });
+      showToast("User deactivated");
+      loadUsers();
+    } catch (err) {
+      showToast("Failed: " + err.message, "error");
+    }
+  }
+
+  async function activateUser(id) {
+    try {
+      await apiFetch(`/admin/users/${encodeURIComponent(id)}/activate`, { method: "POST" });
+      showToast("User activated");
+      loadUsers();
+    } catch (err) {
+      showToast("Failed: " + err.message, "error");
+    }
+  }
+
+  async function deleteUser(id, name) {
+    if (!confirm(`Permanently delete user "${name}"? This cannot be undone.`)) return;
+    try {
+      await apiFetch(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
+      showToast(`User "${name}" deleted`);
+      loadUsers();
+    } catch (err) {
+      showToast("Failed: " + err.message, "error");
+    }
+  }
+
+  async function loadPredictions() {
+    setTableLoading("predsTable", "Loading predictions...");
+    try {
+      const data = await apiFetch("/admin/predictions?limit=200&offset=0");
+      allPreds = Array.isArray(data.predictions) ? data.predictions : [];
+      document.getElementById("predCount").textContent = String(Number(data.total) || 0);
+      renderPredictions(allPreds);
+    } catch (err) {
+      showToast("Failed to load predictions: " + err.message, "error");
+    }
+  }
+
+  function renderPredictions(preds) {
+    const tbody = document.getElementById("predsTable");
+    if (preds.length === 0) {
+      const tr = el("tr");
+      const td = el("td", { colspan: "8" });
+      const empty = el("div", { class: "empty-state" });
+      empty.appendChild(el("p", null, "No predictions logged yet."));
+      td.appendChild(empty);
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const p of preds) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { class: "mono" }, `#${Number(p.id)}`));
+      tr.appendChild(el("td", { class: "mono" }, p.user_email || "—"));
+      const cropTd = el("td", null, p.top_crop || "—");
+      cropTd.style.cssText = "font-weight:700;text-transform:capitalize;color:var(--green-700)";
+      tr.appendChild(cropTd);
+      tr.appendChild(
+        el("td", null, p.confidence != null ? `${(Number(p.confidence) * 100).toFixed(1)}%` : "—")
+      );
+      tr.appendChild(el("td", { class: "mono" }, `${p.N}/${p.P}/${p.K}`));
+      tr.appendChild(el("td", { class: "mono" }, `${p.temperature}°/${p.humidity}%`));
+      tr.appendChild(el("td", { class: "mono" }, `${p.ph} / ${p.rainfall}mm`));
+      tr.appendChild(el("td", { class: "mono" }, fmtDate(p.created_at)));
+      frag.appendChild(tr);
+    }
+    tbody.replaceChildren(frag);
+  }
+
+  function filterPredictions() {
+    const q = document.getElementById("predSearch").value.toLowerCase();
+    renderPredictions(
+      allPreds.filter(
+        (p) =>
+          String(p.user_email || "").toLowerCase().includes(q) ||
+          String(p.top_crop || "").toLowerCase().includes(q)
+      )
+    );
+  }
+
+  function fmtDate(d) {
+    if (!d) return "—";
+    const parsed = new Date(String(d).endsWith("Z") ? d : `${d}Z`);
+    if (Number.isNaN(parsed.getTime())) return String(d);
+    return parsed.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail);
-
-    renderStats(data);
-    renderTopCrops(data.top_crops);
-  } catch (err) {
-    showToast("Failed to load stats: " + err.message, "error");
   }
-}
 
-function renderStats(d) {
-  document.getElementById('statsGrid').innerHTML = `
-    <div class="stat-card green">
-      <div class="label">Total Users</div>
-      <div class="value">${d.total_users}</div>
-      <div class="sub">${d.active_users} active</div>
-    </div>
-    <div class="stat-card">
-      <div class="label">Total Predictions</div>
-      <div class="value">${d.total_predictions}</div>
-      <div class="sub">${d.predictions_today} today</div>
-    </div>
-    <div class="stat-card">
-      <div class="label">New Users Today</div>
-      <div class="value">${d.new_users_today}</div>
-    </div>
-    <div class="stat-card">
-      <div class="label">Predictions Today</div>
-      <div class="value">${d.predictions_today}</div>
-    </div>
-  `;
-}
-
-function renderTopCrops(crops) {
-  if (!crops || crops.length === 0) {
-    document.getElementById('topCropsBars').innerHTML =
-      '<p style="color:var(--gray-400);font-size:.85rem">No predictions yet.</p>';
-    return;
-  }
-  const max = crops[0].count;
-  document.getElementById('topCropsBars').innerHTML = `
-    <div class="crop-bars">
-      ${crops.map(c => `
-        <div class="crop-bar-row">
-          <div class="crop-bar-label">${c.top_crop}</div>
-          <div class="crop-bar-track">
-            <div class="crop-bar-fill" style="width:${Math.round((c.count/max)*100)}%"></div>
-          </div>
-          <div class="crop-bar-count">${c.count}</div>
-        </div>
-      `).join('')}
-    </div>
-  `;
-}
-
-// ─────────────────────────────────────────
-// USERS
-// ─────────────────────────────────────────
-async function loadUsers() {
-  document.getElementById('usersTable').innerHTML = `
-    <tr><td colspan="8"><div class="loading-spinner">
-      <svg class="spin" viewBox="0 0 24 24" fill="none" style="width:18px;height:18px">
-        <circle cx="12" cy="12" r="10" stroke="#9ca3af" stroke-width="3" stroke-dasharray="30 70"/>
-      </svg>Loading...</div></td></tr>`;
-
-  try {
-    const res  = await fetch(`${API}/admin/users`, {
-      headers: { Authorization: `Bearer ${adminToken}` }
+  window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("loginBtn").addEventListener("click", adminLogin);
+    document.getElementById("adminEmail").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") adminLogin();
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail);
-
-    allUsers = data.users;
-    document.getElementById('userCount').textContent = data.total;
-    renderUsers(allUsers);
-  } catch (err) {
-    showToast("Failed to load users: " + err.message, "error");
-  }
-}
-
-function renderUsers(users) {
-  const tbody = document.getElementById('usersTable');
-  if (users.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8">
-      <div class="empty-state">
-        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
-        <p>No users registered yet.</p>
-      </div></td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = users.map(u => `
-    <tr id="user-row-${u.id}">
-      <td class="mono">#${u.id}</td>
-      <td style="font-weight:600">${esc(u.name)}</td>
-      <td class="mono">${esc(u.email)}</td>
-      <td class="mono">${fmtDate(u.created_at)}</td>
-      <td class="mono">${u.last_login ? fmtDate(u.last_login) : '—'}</td>
-      <td style="text-align:center">${u.login_count}</td>
-      <td>
-        <span class="badge ${u.is_active ? 'active' : 'inactive'}">
-          ${u.is_active ? 'Active' : 'Inactive'}
-        </span>
-      </td>
-      <td>
-        ${u.is_active
-          ? `<button class="action-btn deactivate" onclick="deactivateUser(${u.id})">Deactivate</button>`
-          : `<button class="action-btn activate"   onclick="activateUser(${u.id})">Activate</button>`
-        }
-        <button class="action-btn delete" onclick="deleteUser(${u.id}, '${esc(u.name)}')">Delete</button>
-      </td>
-    </tr>
-  `).join('');
-}
-
-function filterUsers() {
-  const q = document.getElementById('userSearch').value.toLowerCase();
-  renderUsers(allUsers.filter(u =>
-    u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-  ));
-}
-
-async function deactivateUser(id) {
-  if (!confirm('Deactivate this user?')) return;
-  try {
-    await fetch(`${API}/admin/users/${id}/deactivate`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}` }
+    document.getElementById("adminPassword").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") adminLogin();
     });
-    showToast('User deactivated');
-    loadUsers();
-  } catch { showToast('Failed', 'error'); }
-}
+    document.getElementById("logoutBtn").addEventListener("click", logout);
+    document.getElementById("nav-overview").addEventListener("click", () => showPage("overview"));
+    document.getElementById("nav-users").addEventListener("click", () => showPage("users"));
+    document.getElementById("nav-predictions").addEventListener("click", () => showPage("predictions"));
+    document.getElementById("refreshUsersBtn").addEventListener("click", loadUsers);
+    document.getElementById("userSearch").addEventListener("input", filterUsers);
+    document.getElementById("refreshPredsBtn").addEventListener("click", loadPredictions);
+    document.getElementById("predSearch").addEventListener("input", filterPredictions);
 
-async function activateUser(id) {
-  try {
-    await fetch(`${API}/admin/users/${id}/activate`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}` }
-    });
-    showToast('User activated');
-    loadUsers();
-  } catch { showToast('Failed', 'error'); }
-}
-
-async function deleteUser(id, name) {
-  if (!confirm(`Permanently delete user "${name}"? This cannot be undone.`)) return;
-  try {
-    await fetch(`${API}/admin/users/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${adminToken}` }
-    });
-    showToast(`User "${name}" deleted`);
-    loadUsers();
-  } catch { showToast('Failed', 'error'); }
-}
-
-// ─────────────────────────────────────────
-// PREDICTIONS
-// ─────────────────────────────────────────
-async function loadPredictions() {
-  document.getElementById('predsTable').innerHTML = `
-    <tr><td colspan="8"><div class="loading-spinner">
-      <svg class="spin" viewBox="0 0 24 24" fill="none" style="width:18px;height:18px">
-        <circle cx="12" cy="12" r="10" stroke="#9ca3af" stroke-width="3" stroke-dasharray="30 70"/>
-      </svg>Loading...</div></td></tr>`;
-
-  try {
-    const res  = await fetch(`${API}/admin/predictions`, {
-      headers: { Authorization: `Bearer ${adminToken}` }
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail);
-
-    allPreds = data.predictions;
-    document.getElementById('predCount').textContent = data.total;
-    renderPredictions(allPreds);
-  } catch (err) {
-    showToast("Failed to load predictions: " + err.message, "error");
-  }
-}
-
-function renderPredictions(preds) {
-  const tbody = document.getElementById('predsTable');
-  if (preds.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8">
-      <div class="empty-state">
-        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11 4a1 1 0 10-2 0v4a1 1 0 102 0V7zm-3 1a1 1 0 10-2 0v3a1 1 0 102 0V8zM8 9a1 1 0 00-2 0v2a1 1 0 102 0V9z" clip-rule="evenodd"/></svg>
-        <p>No predictions logged yet.</p>
-      </div></td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = preds.map(p => `
-    <tr>
-      <td class="mono">#${p.id}</td>
-      <td class="mono">${esc(p.user_email || '—')}</td>
-      <td style="font-weight:700;text-transform:capitalize;color:var(--green-700)">${esc(p.top_crop)}</td>
-      <td>${p.confidence != null ? (p.confidence*100).toFixed(1)+'%' : '—'}</td>
-      <td class="mono">${p.N}/${p.P}/${p.K}</td>
-      <td class="mono">${p.temperature}°/${p.humidity}%</td>
-      <td class="mono">${p.ph} / ${p.rainfall}mm</td>
-      <td class="mono">${fmtDate(p.created_at)}</td>
-    </tr>
-  `).join('');
-}
-
-function filterPredictions() {
-  const q = document.getElementById('predSearch').value.toLowerCase();
-  renderPredictions(allPreds.filter(p =>
-    (p.user_email || '').toLowerCase().includes(q) ||
-    (p.top_crop || '').toLowerCase().includes(q)
-  ));
-}
-
-// ─────────────────────────────────────────
-// UTILS
-// ─────────────────────────────────────────
-function fmtDate(d) {
-  if (!d) return '—';
-  return new Date(d + 'Z').toLocaleString('en-IN', {
-    day:'2-digit', month:'short', year:'2-digit',
-    hour:'2-digit', minute:'2-digit'
+    if (adminToken) {
+      apiFetch("/admin/stats")
+        .then(() => {
+          showDashboard();
+          loadOverview();
+        })
+        .catch(() => {
+          clearToken();
+        });
+    }
   });
-}
-
-function esc(s) {
-  return String(s)
-    .replace(/&/g,'&amp;')
-    .replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;');
-}
+})();
 </script>
 </body>
 </html>
